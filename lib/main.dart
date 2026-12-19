@@ -1,0 +1,46 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+
+import 'core/backend_config.dart';
+import 'features/auth/auth_controller.dart';
+import 'features/auth/login_screen.dart';
+import 'features/home/home_screen.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (backendConfigured) {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      // In supabase_flutter 3.x this parameter is renamed `publishableKey`.
+      publishableKey: supabaseKey,
+    );
+  }
+
+  runApp(const ProviderScope(child: Oculus()));
+}
+
+class Oculus extends ConsumerWidget {
+  const Oculus({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authControllerProvider);
+
+    final Widget home = switch (auth.status) {
+      AuthStatus.checking =>
+        const Scaffold(body: Center(child: CircularProgressIndicator())),
+      AuthStatus.signedOut => const LoginScreen(),
+      AuthStatus.signedIn => const HomeScreen(),
+    };
+
+    return MaterialApp(
+      title: 'Oculus',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+      ),
+      home: home,
+    );
+  }
+}
