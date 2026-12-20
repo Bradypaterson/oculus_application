@@ -20,6 +20,7 @@ class JobListView extends StatefulWidget {
     required this.isUrgent,
     required this.typeLabel,
     required this.progress,
+    this.myJobIds = const {},
     this.emergencyOnly = false,
   });
 
@@ -28,6 +29,7 @@ class JobListView extends StatefulWidget {
   final bool Function(Job job) isUrgent;
   final String Function(Job job) typeLabel;
   final Map<String, ({int done, int total})> progress;
+  final Set<String> myJobIds;
   final bool emergencyOnly;
 
   @override
@@ -39,6 +41,7 @@ class _JobListViewState extends State<JobListView> {
   bool _ascending = true;
   JobStatus? _filter; // null = all
   late bool _emergencyOnly = widget.emergencyOnly;
+  bool _mineOnly = false;
 
   /// Jobs with a missing date always sink to the bottom.
   int _compareDates(DateTime? a, DateTime? b) {
@@ -53,6 +56,11 @@ class _JobListViewState extends State<JobListView> {
     final ua = widget.isUrgent(a);
     final ub = widget.isUrgent(b);
     if (ua != ub) return ua ? -1 : 1;
+
+    // Then jobs assigned to the signed-in person.
+    final ma = widget.myJobIds.contains(a.id);
+    final mb = widget.myJobIds.contains(b.id);
+    if (ma != mb) return ma ? -1 : 1;
 
     final c = switch (_sort) {
       _SortBy.start => _compareDates(a.startAt, b.startAt),
@@ -77,7 +85,8 @@ class _JobListViewState extends State<JobListView> {
     final filtered = widget.jobs
         .where((j) =>
             (_filter == null || j.jobStatus == _filter) &&
-            (!_emergencyOnly || widget.isUrgent(j)))
+            (!_emergencyOnly || widget.isUrgent(j)) &&
+            (!_mineOnly || widget.myJobIds.contains(j.id)))
         .toList()
       ..sort(_compare);
 
@@ -118,13 +127,26 @@ class _JobListViewState extends State<JobListView> {
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
                   label: Text('All (${widget.jobs.length})'),
-                  selected: _filter == null && !_emergencyOnly,
+                  selected: _filter == null && !_emergencyOnly && !_mineOnly,
                   onSelected: (_) => setState(() {
                     _filter = null;
                     _emergencyOnly = false;
+                    _mineOnly = false;
                   }),
                 ),
               ),
+              if (widget.myJobIds.isNotEmpty || _mineOnly)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    avatar: const Icon(Icons.person, size: 18),
+                    label: Text(
+                      'My jobs (${widget.jobs.where((j) => widget.myJobIds.contains(j.id)).length})',
+                    ),
+                    selected: _mineOnly,
+                    onSelected: (v) => setState(() => _mineOnly = v),
+                  ),
+                ),
               if (emergencyCount > 0 || _emergencyOnly)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -176,6 +198,7 @@ class _JobListViewState extends State<JobListView> {
                       job: job,
                       urgent: widget.isUrgent(job),
                       typeLabel: widget.typeLabel(job),
+                      mine: widget.myJobIds.contains(job.id),
                       progress: widget.progress[job.id],
                       onTap: () => widget.onJobTap(job),
                     );
@@ -194,11 +217,13 @@ class _JobCard extends StatelessWidget {
     required this.typeLabel,
     required this.progress,
     required this.onTap,
+    this.mine = false,
   });
 
   final Job job;
   final bool urgent;
   final String typeLabel;
+  final bool mine;
   final ({int done, int total})? progress;
   final VoidCallback onTap;
 
@@ -280,6 +305,22 @@ class _JobCard extends StatelessWidget {
                           color: urgent ? emergencyColor : null,
                         ),
                       ),
+                      if (mine) ...[
+                        const SizedBox(height: 4),
+                        const Row(
+                          children: [
+                            Icon(Icons.person, size: 14),
+                            SizedBox(width: 4),
+                            Text(
+                              'Assigned to you',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Row(
                         children: [

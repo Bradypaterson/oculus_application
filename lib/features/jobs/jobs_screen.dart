@@ -8,7 +8,9 @@ import '../checklists/checklist_repository.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import 'job_calendar_view.dart';
+import 'crew_repository.dart';
 import 'job_detail_screen.dart';
+import 'job_search.dart';
 import 'job_form_screen.dart';
 import 'job_list_view.dart';
 
@@ -27,6 +29,7 @@ class JobsScreen extends ConsumerStatefulWidget {
 class _JobsScreenState extends ConsumerState<JobsScreen> {
   late _JobsView _view =
       widget.emergenciesOnly ? _JobsView.list : _JobsView.calendar;
+  String _query = '';
 
   void _open(Job? job) {
     Navigator.of(context).push(
@@ -44,6 +47,7 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
     final settings =
         ref.watch(settingsProvider).value ?? CompanySettings.defaults();
     final progress = ref.watch(checklistProgressProvider).value ?? const {};
+    final mine = ref.watch(myJobIdsProvider).value ?? const <String>{};
     final canManage =
         ref.watch(authControllerProvider).user?.role.canManageJobs ?? false;
 
@@ -78,11 +82,18 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: JobSearchField(onChanged: (v) => setState(() => _query = v)),
+          ),
           Expanded(
             child: jobs.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('Database error: $e')),
-              data: (list) => _view == _JobsView.calendar
+              data: (all) {
+                final list =
+                    all.where((j) => jobMatchesQuery(j, _query)).toList();
+                return _view == _JobsView.calendar
                   ? JobCalendarView(
                       jobs: list,
                       onJobTap: _open,
@@ -94,8 +105,10 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
                       isUrgent: isUrgent,
                       typeLabel: typeLabel,
                       progress: progress,
+                      myJobIds: mine,
                       emergencyOnly: widget.emergenciesOnly,
-                    ),
+                    );
+              },
             ),
           ),
         ],

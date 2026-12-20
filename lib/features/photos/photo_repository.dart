@@ -4,7 +4,10 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import 'package:uuid/uuid.dart';
+
+import '../../core/backend_config.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
@@ -19,6 +22,72 @@ const Map<String, String> photoCategories = {
 };
 
 String photoCategoryLabel(String id) => photoCategories[id] ?? id;
+
+/// Room names offered when none have been used on a job yet.
+const defaultRooms = [
+  'Kitchen',
+  'Living room',
+  'Dining room',
+  'Bedroom',
+  'Bathroom',
+  'Basement',
+  'Hallway',
+  'Laundry',
+  'Garage',
+  'Attic',
+  'Exterior',
+];
+
+/// Trims a room name; empty becomes null (unlabeled).
+String? cleanRoom(String? room) {
+  final t = room?.trim() ?? '';
+  return t.isEmpty ? null : t;
+}
+
+/// Photo counts per job, with the newest photo for a thumbnail.
+class PhotoStats {
+  const PhotoStats({this.total = 0, this.unlabeled = 0, this.latest});
+  final int total;
+  final int unlabeled;
+  final Photo? latest;
+}
+
+final photoStatsProvider = StreamProvider<Map<String, PhotoStats>>((ref) {
+  final db = ref.watch(databaseProvider);
+  final query = db.select(db.photos)
+    ..where((ph) => ph.deletedAt.isNull())
+    ..orderBy([(ph) => OrderingTerm.desc(ph.takenAt)]);
+  return query.watch().map((rows) {
+    final result = <String, PhotoStats>{};
+    for (final r in rows) {
+      final cur = result[r.jobId] ?? const PhotoStats();
+      result[r.jobId] = PhotoStats(
+        total: cur.total + 1,
+        unlabeled: cur.unlabeled + (cleanRoom(r.roomName) == null ? 1 : 0),
+        latest: cur.latest ?? r,
+      );
+    }
+    return result;
+  });
+});
+
+/// Rooms already used on this job first, then the common ones.
+final roomSuggestionsProvider =
+    Provider.family<List<String>, String>((ref, jobId) {
+  final photos = ref.watch(jobPhotosProvider(jobId)).value ?? const <Photo>[];
+  final seen = <String>{};
+  final out = <String>[];
+  void add(String? name) {
+    final n = cleanRoom(name);
+    if (n != null && seen.add(n.toLowerCase())) out.add(n);
+  }
+
+  for (final ph in photos) {
+    add(ph.roomName);
+  }
+  defaultRooms.forEach(add);
+  return out;
+});
 
 final photoRepositoryProvider = Provider<PhotoRepository>(
   (ref) => PhotoRepository(ref.watch(databaseProvider)),
@@ -46,6 +115,7 @@ class PhotoRepository {
     required String category,
     String? caption,
     String? takenBy,
+    String? roomName,
   }) async {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(docs.path, 'photos', jobId));
@@ -66,9 +136,61 @@ class PhotoRepository {
             takenAt: DateTime.now(),
             caption: Value(caption),
             takenBy: Value(takenBy),
+            roomName: Value(cleanRoom(roomName)),
           ),
         );
     return id;
+  }
+
+  Future<Photo?> getById(String id) => (_db.select(_db.photos)
+        ..where((ph) => ph.id.equals(id)))
+      .getSingleOrNull();
+
+  /// Changes the category, room or notes of a photo. Room and notes are optional.
+  Future<void> updateDetails(
+    String photoId, {
+    required String category,
+    String? roomName,
+    String? caption,
+  }) async {
+    await (_db.update(_db.photos)..where((ph) => ph.id.equals(photoId))).write(
+      PhotosCompanion(
+        category: Value(category),
+        roomName: Value(cleanRoom(roomName)),
+        caption: Value(
+            (caption == null || caption.trim().isEmpty) ? null : caption.trim()),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  }
+
+  /// The file for this photo on this device. A photo taken on another phone is
+  /// downloaded the first time it is needed. Returns null if it can't be had
+  /// (offline, or removed).
+  Future<String?> localFileFor(Photo photo) async {
+    if (photo.localPath.isNotEmpty && await File(photo.localPath).exists()) {
+      return photo.localPath;
+    }
+    final remote = photo.remotePath;
+    if (remote == null || !backendConfigured) return null;
+
+    try {
+      final bytes = await sb.Supabase.instance.client.storage
+          .from('job-photos')
+          .download(remote);
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory(p.join(docs.path, 'photos', photo.jobId));
+      await dir.create(recursive: true);
+      final dest = p.join(dir.path, '${photo.id}${p.extension(remote)}');
+      await File(dest).writeAsBytes(bytes);
+      // Writing only localPath leaves syncStatus alone, so nothing re-uploads.
+      await (_db.update(_db.photos)..where((ph) => ph.id.equals(photo.id)))
+          .write(PhotosCompanion(localPath: Value(dest)));
+      return dest;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> softDelete(String photoId) async {

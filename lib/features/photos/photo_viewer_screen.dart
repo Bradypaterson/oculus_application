@@ -1,11 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
+import 'photo_details_dialog.dart';
+import 'photo_image.dart';
 import 'photo_repository.dart';
 
 /// Full-screen photo viewer: swipe between photos, pinch to zoom.
@@ -28,6 +28,32 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   late final PageController _controller =
       PageController(initialPage: widget.initialIndex);
   late int _index = widget.initialIndex;
+  late final List<Photo> _photos = [...widget.photos];
+
+  Future<void> _edit(Photo photo) async {
+    final result = await showPhotoDetailsDialog(
+      context,
+      title: 'Edit photo',
+      roomSuggestions: ref.read(roomSuggestionsProvider(photo.jobId)),
+      initial: PhotoDetails(
+        category: photo.category,
+        room: photo.roomName,
+        notes: photo.caption,
+      ),
+    );
+    if (result == null) return;
+    final repo = ref.read(photoRepositoryProvider);
+    await repo.updateDetails(
+      photo.id,
+      category: result.category,
+      roomName: result.room,
+      caption: result.notes,
+    );
+    final fresh = await repo.getById(photo.id);
+    if (fresh != null && mounted) {
+      setState(() => _photos[_photos.indexWhere((p) => p.id == photo.id)] = fresh);
+    }
+  }
 
   Future<void> _delete(Photo photo) async {
     final ok = await showDialog<bool>(
@@ -61,20 +87,26 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   Widget build(BuildContext context) {
     final canManage =
         ref.watch(authControllerProvider).user?.role.canManageJobs ?? false;
-    final photo = widget.photos[_index];
+    final photo = _photos[_index];
     final info = [
       photoCategoryLabel(photo.category),
       DateFormat('MMM d, h:mm a').format(photo.takenAt),
       if (photo.takenBy != null && photo.takenBy!.isNotEmpty) photo.takenBy!,
     ].join(' • ');
+    final room = cleanRoom(photo.roomName);
 
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text('${_index + 1} of ${widget.photos.length}'),
+        title: Text('${_index + 1} of ${_photos.length}'),
         actions: [
+          IconButton(
+            tooltip: 'Edit room and notes',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _edit(photo),
+          ),
           if (canManage)
             IconButton(
               tooltip: 'Delete photo',
@@ -88,16 +120,14 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
           Expanded(
             child: PageView.builder(
               controller: _controller,
-              itemCount: widget.photos.length,
+              itemCount: _photos.length,
               onPageChanged: (i) => setState(() => _index = i),
               itemBuilder: (_, i) => InteractiveViewer(
                 child: Center(
-                  child: Image.file(
-                    File(widget.photos[i].localPath),
-                    errorBuilder: (_, __, ___) => const Text(
-                      'This photo file is missing from the device.',
-                      style: TextStyle(color: Colors.white70),
-                    ),
+                  child: PhotoImage(
+                    key: ValueKey(_photos[i].id),
+                    photo: _photos[i],
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),
@@ -112,6 +142,14 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    room ?? 'No room',
+                    style: TextStyle(
+                      color: room == null ? Colors.white54 : Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                    ),
+                  ),
                   if (photo.caption != null && photo.caption!.isNotEmpty)
                     Text(
                       photo.caption!,

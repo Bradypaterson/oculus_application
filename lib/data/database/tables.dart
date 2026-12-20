@@ -61,6 +61,21 @@ class Rooms extends Table with SyncColumns {
   TextColumn get scanSource => text().withDefault(const Constant('manual'))();
   // Raw RoomPlan export (JSON/USDZ) stored on device until uploaded
   TextColumn get scanDataPath => text().nullable()();
+  // Added in schema v7. Areas are in square feet, lengths in feet.
+  TextColumn get usdzPath => text().nullable()();
+  RealColumn get floorAreaSqFt => real().nullable()();
+  RealColumn get wallAreaSqFt => real().nullable()();
+  RealColumn get perimeterFt => real().nullable()();
+  // The 2D plan as JSON (see features/rooms/room_geometry.dart).
+  TextColumn get planJson => text().nullable()();
+}
+
+/// Which people are working a job. The name is stored too so it can be
+/// shown offline without looking the person up.
+class JobAssignments extends Table with SyncColumns {
+  TextColumn get jobId => text().references(Jobs, #id)();
+  TextColumn get userId => text()();
+  TextColumn get displayName => text()();
 }
 
 class Photos extends Table with SyncColumns {
@@ -79,6 +94,8 @@ class Photos extends Table with SyncColumns {
       text().withDefault(const Constant('pending'))();
   // Display name of who took it (added in schema v4).
   TextColumn get takenBy => text().nullable()();
+  // Optional room label, e.g. "Kitchen" (added in schema v6).
+  TextColumn get roomName => text().nullable()();
 }
 
 class ChecklistItems extends Table with SyncColumns {

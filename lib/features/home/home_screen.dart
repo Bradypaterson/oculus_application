@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/backend_config.dart';
+import '../sync/sync_controller.dart';
+import '../sync/sync_indicator.dart';
+import '../sync/sync_service.dart';
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../auth/auth_controller.dart';
@@ -8,6 +12,8 @@ import '../auth/auth_repository.dart';
 import '../checklists/checklist_jobs_screen.dart';
 import '../jobs/job_status.dart';
 import '../jobs/jobs_screen.dart';
+import '../photos/photos_hub_screen.dart';
+import '../rooms/room_scanner_hub_screen.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import '../settings/settings_screen.dart';
@@ -28,9 +34,12 @@ final _tiles = <_Tile>[
   _Tile('Jobs', Icons.work_outline, builder: () => const JobsScreen()),
   _Tile('Checklists', Icons.checklist,
       builder: () => const ChecklistJobsScreen()),
-  const _Tile('Photos', Icons.photo_camera_outlined),
+  _Tile('Photos', Icons.photo_camera_outlined,
+      builder: () => const PhotosHubScreen()),
   const _Tile('Moisture Logs', Icons.water_drop_outlined),
-  const _Tile('Room Scanner', Icons.square_foot),
+  _Tile('Room Scanner', Icons.square_foot,
+      visibleTo: (u) => u.role.canManageJobs,
+      builder: () => const RoomScannerHubScreen()),
   _Tile('Estimates', Icons.request_quote_outlined,
       visibleTo: (u) => u.role.canExportEstimates),
   _Tile('Rate Presets', Icons.tune, visibleTo: (u) => u.role.canEditRates),
@@ -57,6 +66,41 @@ final _tiles = <_Tile>[
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
+  /// Tries to upload first. If changes are still waiting (no signal), warns
+  /// before signing out.
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    if (backendConfigured) {
+      await ref.read(syncControllerProvider.notifier).syncNow();
+      final pending = await ref.read(syncServiceProvider).pendingCount();
+      if (pending > 0 && context.mounted) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Changes not uploaded'),
+            content: Text(
+              '$pending change${pending == 1 ? '' : 's'} on this phone '
+              "haven't reached the cloud yet. Signing out now keeps them on the "
+              'phone, but they only upload after you sign back in with this '
+              'company. Sign out anyway?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Stay signed in'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Sign out'),
+              ),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+    }
+    await ref.read(authControllerProvider.notifier).signOut();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user!;
@@ -76,11 +120,11 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Oculus'),
         actions: [
+          const SyncIndicator(),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),
-            onPressed: () =>
-                ref.read(authControllerProvider.notifier).signOut(),
+            onPressed: () => _signOut(context, ref),
           ),
         ],
       ),

@@ -1,0 +1,525 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+
+import '../../data/database/app_database.dart';
+import '../../data/database/database_provider.dart';
+
+final syncServiceProvider = Provider<SyncService>(
+  (ref) => SyncService(ref.watch(databaseProvider)),
+);
+
+const photoBucket = 'job-photos';
+const _pageSize = 500;
+const _batchSize = 50;
+
+/// Moves data between this device's database and Supabase.
+///
+/// PUSH  sends every local row whose syncStatus is not 'synced', then marks it
+///       synced (only if it was not edited again while it was uploading).
+/// PULL  asks for every row changed since the last pull (the server stamps
+///       updated_at) and applies it locally. A local row that is still waiting
+///       to be pushed is never overwritten.
+///
+/// Order matters because of foreign keys: jobs, then photos, then crew, then
+/// checklist items (a checklist item can point at a proof photo).
+class SyncService {
+  SyncService(this._db);
+  final AppDatabase _db;
+
+  static const _store = FlutterSecureStorage();
+  bool _running = false;
+
+  sb.SupabaseClient get _client => sb.Supabase.instance.client;
+
+  /// Throws on the first failure so the screen can show it. Anything that did
+  /// not get through stays marked pending and is retried next time.
+  Future<void> run({required String companyId, required bool canManage}) async {
+    if (_running) return;
+    _running = true;
+    try {
+      await _push(companyId, canManage);
+      await _pull(companyId);
+    } finally {
+      _running = false;
+    }
+  }
+
+  /// How many local rows are still waiting to upload.
+  Future<int> pendingCount() async {
+    final jobs = await (_db.select(_db.jobs)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    final crew = await (_db.select(_db.jobAssignments)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    final items = await (_db.select(_db.checklistItems)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    final photos = await (_db.select(_db.photos)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    final rooms = await (_db.select(_db.rooms)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    return jobs.length +
+        crew.length +
+        items.length +
+        photos.length +
+        rooms.length;
+  }
+
+  // ------------------------------------------------------------------ push
+
+  Future<void> _push(String companyId, bool canManage) async {
+    Object? firstError;
+    Future<void> guard(Future<void> Function() step) async {
+      try {
+        await step();
+      } catch (e) {
+        firstError ??= e;
+      }
+    }
+
+    // Only owners and managers change jobs, crew or add checklist steps.
+    // Everyone can push checklist ticks and photos.
+    if (canManage) await guard(() => _pushJobs(companyId));
+    if (canManage) await guard(() => _pushRooms(companyId));
+    await guard(() => _pushPhotos(companyId));
+    if (canManage) await guard(() => _pushCrew(companyId));
+    await guard(() => _pushChecklist(companyId, canManage));
+
+    if (firstError != null) throw firstError!;
+  }
+
+  Future<void> _pushJobs(String companyId) async {
+    final rows = await (_db.select(_db.jobs)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('jobs').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'claim_number': r.claimNumber,
+            'client_name': r.clientName,
+            'client_phone': r.clientPhone,
+            'property_address': r.propertyAddress,
+            'loss_type': r.lossType,
+            'job_category': r.jobCategory,
+            'priority': r.priority,
+            'status': r.status,
+            'start_at': _iso(r.startAt),
+            'end_at': _iso(r.endAt),
+            'branch': r.branch,
+            'insurance_carrier': r.insuranceCarrier,
+            'adjuster_name': r.adjusterName,
+            'crew_lead_id': r.crewLeadId,
+            'notes': r.notes,
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.jobs)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const JobsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _pushRooms(String companyId) async {
+    final rows = await (_db.select(_db.rooms)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('rooms').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'name': r.name,
+            'length_ft': r.lengthFt,
+            'width_ft': r.widthFt,
+            'height_ft': r.heightFt,
+            'door_count': r.doorCount,
+            'window_count': r.windowCount,
+            'cut_height_ft': r.cutHeightFt,
+            'scan_source': r.scanSource,
+            'floor_area_sqft': r.floorAreaSqFt,
+            'wall_area_sqft': r.wallAreaSqFt,
+            'perimeter_ft': r.perimeterFt,
+            'plan_json': r.planJson,
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.rooms)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const RoomsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _pushCrew(String companyId) async {
+    final rows = await (_db.select(_db.jobAssignments)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('job_assignments').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'user_id': r.userId,
+            'display_name': r.displayName,
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.jobAssignments)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const JobAssignmentsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _pushChecklist(String companyId, bool canManage) async {
+    final rows = await (_db.select(_db.checklistItems)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+
+    Map<String, dynamic> json(ChecklistItem r) => {
+          'id': r.id,
+          'company_id': companyId,
+          'job_id': r.jobId,
+          'template_key': r.templateKey,
+          'title': r.title,
+          'section': r.section,
+          'proof': r.proof,
+          'note': r.note,
+          'sort_order': r.sortOrder,
+          'is_critical': r.isCritical,
+          'requires_photo': r.requiresPhoto,
+          'completed_at': _iso(r.completedAt),
+          'completed_by': r.completedBy,
+          'proof_photo_id': r.proofPhotoId,
+          'created_at': _iso(r.createdAt),
+          'deleted_at': _iso(r.deletedAt),
+        };
+
+    Future<void> markSynced(ChecklistItem r) =>
+        (_db.update(_db.checklistItems)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const ChecklistItemsCompanion(syncStatus: Value('synced')));
+
+    if (canManage) {
+      for (final batch in _chunks(rows)) {
+        await _client
+            .from('checklist_items')
+            .upsert([for (final r in batch) json(r)]);
+        for (final r in batch) {
+          await markSynced(r);
+        }
+      }
+    } else {
+      // Employees may tick items off but may not create them, so they send
+      // changes to existing rows only.
+      for (final r in rows) {
+        final body = json(r)
+          ..remove('id')
+          ..remove('company_id')
+          ..remove('created_at');
+        await _client.from('checklist_items').update(body).eq('id', r.id);
+        await markSynced(r);
+      }
+    }
+  }
+
+  Future<void> _pushPhotos(String companyId) async {
+    final rows = await (_db.select(_db.photos)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    Object? firstError;
+
+    for (final r in rows) {
+      try {
+        var remotePath = r.remotePath;
+
+        // 1. Upload the picture itself, once.
+        if (remotePath == null) {
+          final file = File(r.localPath);
+          if (r.localPath.isEmpty || !await file.exists()) {
+            throw Exception('Photo file is missing on this device.');
+          }
+          final ext = p.extension(r.localPath).toLowerCase();
+          final e = ext.isEmpty ? '.jpg' : ext;
+          remotePath = '$companyId/${r.jobId}/${r.id}$e';
+          try {
+            await _client.storage.from(photoBucket).upload(
+                  remotePath,
+                  file,
+                  fileOptions: sb.FileOptions(contentType: _mime(e)),
+                );
+          } on sb.StorageException catch (err) {
+            // Already uploaded by an earlier attempt that did not finish.
+            if (err.statusCode != '409') rethrow;
+          }
+          await (_db.update(_db.photos)..where((t) => t.id.equals(r.id))).write(
+            PhotosCompanion(
+              remotePath: Value(remotePath),
+              uploadStatus: const Value('uploaded'),
+            ),
+          );
+        }
+
+        // 2. Send the photo's record.
+        final body = {
+          'id': r.id,
+          'company_id': companyId,
+          'job_id': r.jobId,
+          'room_id': r.roomId,
+          'category': r.category,
+          'caption': r.caption,
+          'remote_path': remotePath,
+          'taken_at': _iso(r.takenAt),
+          'latitude': r.latitude,
+          'longitude': r.longitude,
+          'taken_by': r.takenBy,
+          'room_name': r.roomName,
+          'created_at': _iso(r.createdAt),
+          'deleted_at': _iso(r.deletedAt),
+        };
+        await _client.from('photos').upsert(body);
+        await (_db.update(_db.photos)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const PhotosCompanion(syncStatus: Value('synced')));
+      } catch (e) {
+        firstError ??= e;
+        await (_db.update(_db.photos)..where((t) => t.id.equals(r.id)))
+            .write(const PhotosCompanion(uploadStatus: Value('failed')));
+      }
+    }
+    if (firstError != null) throw firstError;
+  }
+
+  // ------------------------------------------------------------------ pull
+
+  Future<void> _pull(String companyId) async {
+    await _pullTable('jobs', companyId, _applyJobs);
+    await _pullTable('rooms', companyId, _applyRooms);
+    await _pullTable('photos', companyId, _applyPhotos);
+    await _pullTable('job_assignments', companyId, _applyCrew);
+    await _pullTable('checklist_items', companyId, _applyChecklist);
+  }
+
+  Future<void> _pullTable(
+    String table,
+    String companyId,
+    Future<void> Function(List<Map<String, dynamic>> rows) apply,
+  ) async {
+    final key = 'sync_cursor_${table}_$companyId';
+    var cursor = await _store.read(key: key) ?? '1970-01-01T00:00:00.000Z';
+
+    while (true) {
+      final rows = await _client
+          .from(table)
+          .select()
+          .gte('updated_at', cursor)
+          .order('updated_at')
+          .order('id')
+          .limit(_pageSize);
+      if (rows.isEmpty) break;
+
+      await _db.transaction(() => apply(rows));
+
+      final newest = DateTime.parse(rows.last['updated_at'] as String)
+          .toUtc()
+          .toIso8601String();
+      final advanced = DateTime.parse(newest).isAfter(DateTime.parse(cursor));
+      cursor = newest;
+      await _store.write(key: key, value: cursor);
+      if (rows.length < _pageSize || !advanced) break;
+    }
+  }
+
+  Future<void> _applyJobs(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.jobs)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.jobs).insertOnConflictUpdate(
+            JobsCompanion(
+              id: Value(id),
+              claimNumber: Value(m['claim_number'] as String?),
+              clientName: Value(m['client_name'] as String),
+              clientPhone: Value(m['client_phone'] as String?),
+              propertyAddress: Value(m['property_address'] as String),
+              lossType: Value(m['loss_type'] as String),
+              jobCategory: Value(m['job_category'] as String),
+              priority: Value(m['priority'] as String),
+              status: Value(m['status'] as String),
+              startAt: Value(_dt(m['start_at'])),
+              endAt: Value(_dt(m['end_at'])),
+              branch: Value(m['branch'] as String?),
+              insuranceCarrier: Value(m['insurance_carrier'] as String?),
+              adjusterName: Value(m['adjuster_name'] as String?),
+              crewLeadId: Value(m['crew_lead_id'] as String?),
+              notes: Value(m['notes'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applyRooms(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.rooms)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.rooms).insertOnConflictUpdate(
+            RoomsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              name: Value(m['name'] as String),
+              lengthFt: Value((m['length_ft'] as num?)?.toDouble()),
+              widthFt: Value((m['width_ft'] as num?)?.toDouble()),
+              heightFt: Value((m['height_ft'] as num?)?.toDouble() ?? 8.0),
+              doorCount: Value((m['door_count'] as num?)?.toInt() ?? 0),
+              windowCount: Value((m['window_count'] as num?)?.toInt() ?? 0),
+              cutHeightFt: Value((m['cut_height_ft'] as num?)?.toDouble()),
+              scanSource: Value((m['scan_source'] as String?) ?? 'manual'),
+              floorAreaSqFt: Value((m['floor_area_sqft'] as num?)?.toDouble()),
+              wallAreaSqFt: Value((m['wall_area_sqft'] as num?)?.toDouble()),
+              perimeterFt: Value((m['perimeter_ft'] as num?)?.toDouble()),
+              planJson: Value(m['plan_json'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applyPhotos(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.photos)..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.photos).insertOnConflictUpdate(
+            PhotosCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              roomId: Value(m['room_id'] as String?),
+              category: Value(m['category'] as String),
+              caption: Value(m['caption'] as String?),
+              // The file is downloaded the first time someone opens the photo.
+              localPath: Value(local?.localPath ?? ''),
+              remotePath: Value(m['remote_path'] as String?),
+              takenAt: Value(_dt(m['taken_at']) ?? DateTime.now()),
+              latitude: Value((m['latitude'] as num?)?.toDouble()),
+              longitude: Value((m['longitude'] as num?)?.toDouble()),
+              uploadStatus: const Value('uploaded'),
+              takenBy: Value(m['taken_by'] as String?),
+              roomName: Value(m['room_name'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applyCrew(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.jobAssignments)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.jobAssignments).insertOnConflictUpdate(
+            JobAssignmentsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              userId: Value(m['user_id'] as String),
+              displayName: Value(m['display_name'] as String),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applyChecklist(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.checklistItems)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.checklistItems).insertOnConflictUpdate(
+            ChecklistItemsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              templateKey: Value(m['template_key'] as String),
+              title: Value(m['title'] as String),
+              section: Value((m['section'] as String?) ?? ''),
+              proof: Value((m['proof'] as String?) ?? 'none'),
+              note: Value(m['note'] as String?),
+              sortOrder: Value((m['sort_order'] as num?)?.toInt() ?? 0),
+              isCritical: Value(m['is_critical'] == true),
+              requiresPhoto: Value(m['requires_photo'] == true),
+              completedAt: Value(_dt(m['completed_at'])),
+              completedBy: Value(m['completed_by'] as String?),
+              proofPhotoId: Value(m['proof_photo_id'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  // --------------------------------------------------------------- helpers
+
+  static String? _iso(DateTime? d) => d?.toUtc().toIso8601String();
+
+  static DateTime? _dt(Object? v) =>
+      v == null ? null : DateTime.parse(v as String).toLocal();
+
+  static Iterable<List<T>> _chunks<T>(List<T> list) sync* {
+    for (var i = 0; i < list.length; i += _batchSize) {
+      yield list.sublist(
+        i,
+        i + _batchSize > list.length ? list.length : i + _batchSize,
+      );
+    }
+  }
+
+  static String _mime(String ext) => switch (ext) {
+        '.png' => 'image/png',
+        '.heic' => 'image/heic',
+        '.webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+}

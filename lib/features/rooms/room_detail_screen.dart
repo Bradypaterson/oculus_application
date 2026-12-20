@@ -1,0 +1,258 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/database/app_database.dart';
+import 'room_geometry.dart';
+import 'room_plan_painter.dart';
+import 'room_repository.dart';
+
+/// One room: its 2D plan and material quantities.
+class RoomDetailScreen extends ConsumerWidget {
+  const RoomDetailScreen({super.key, required this.roomId});
+
+  final String roomId;
+
+  Future<void> _edit(BuildContext context, WidgetRef ref, Room room) async {
+    final name = TextEditingController(text: room.name);
+    final cut = TextEditingController(
+      text: room.cutHeightFt == null ? '' : room.cutHeightFt.toString(),
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit room'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Room name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: cut,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Flood cut height in feet (optional)',
+                hintText: '2 or 4',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    final newName = name.text.trim();
+    final newCut = double.tryParse(cut.text.trim());
+    name.dispose();
+    cut.dispose();
+    if (ok != true) return;
+    await ref.read(roomRepositoryProvider).update(
+          room.id,
+          name: newName.isEmpty ? room.name : newName,
+          cutHeightFt: (newCut != null && newCut > 0) ? newCut : null,
+        );
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref, Room room) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete room?'),
+        content: Text('Remove "${room.name}" from this job.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(roomRepositoryProvider).softDelete(room.id);
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final room = ref.watch(roomProvider(roomId)).value;
+    final theme = Theme.of(context);
+
+    if (room == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Room')),
+        body: const Center(child: Text('This room no longer exists.')),
+      );
+    }
+
+    final plan = RoomPlanModel.fromJsonString(room.planJson);
+    final q = plan == null
+        ? null
+        : RoomQuantities.from(
+            plan,
+            doorCount: room.doorCount,
+            windowCount: room.windowCount,
+            cutHeightFt: room.cutHeightFt,
+          );
+
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Expanded(child: Text(label)),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        );
+    String sf(double v) => '${v.toStringAsFixed(1)} sq ft';
+    String lf(double v) => '${v.toStringAsFixed(1)} lin ft';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(room.name),
+        actions: [
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _edit(context, ref, room),
+          ),
+          IconButton(
+            tooltip: 'Delete',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => _delete(context, ref, room),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (plan == null)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  "The scan was saved, but a plan couldn't be built from it. "
+                  'You can delete this room and type in the measurements '
+                  'instead.',
+                ),
+              ),
+            )
+          else ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: AspectRatio(
+                  aspectRatio: 1.35,
+                  child: CustomPaint(
+                    painter: RoomPlanPainter(
+                      plan,
+                      lineColor: theme.colorScheme.onSurface,
+                      textColor: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (plan.approximate)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  "The walls didn't join up, so the outline is a box around "
+                  'the scan. Check the sizes on site.',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            const SizedBox(height: 8),
+            const Row(
+              children: [
+                _Legend(Color(0xFF8D6E63), 'Door'),
+                SizedBox(width: 16),
+                _Legend(Color(0xFF1E88E5), 'Window'),
+                SizedBox(width: 16),
+                _Legend(Color(0xFF9E9E9E), 'Opening'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Measurements', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    row(
+                      'Size',
+                      '${formatFeetInches(plan.extents.length)} x '
+                          '${formatFeetInches(plan.extents.width)}',
+                    ),
+                    row('Ceiling height', formatFeetInches(plan.heightFt)),
+                    const Divider(),
+                    row('Floor', sf(q!.floorSf)),
+                    row('Ceiling', sf(q.ceilingSf)),
+                    row('Walls (net)', sf(q.netWallSf)),
+                    row('Walls (gross)', sf(q.grossWallSf)),
+                    row('Doors and windows', sf(q.openingsSf)),
+                    row('Perimeter', lf(q.perimeterLf)),
+                    row('Baseboard', lf(q.baseboardLf)),
+                    row('Doors / windows', '${q.doors} / ${q.windows}'),
+                    if (q.floodCutLf > 0) ...[
+                      const Divider(),
+                      row(
+                        'Flood cut at ${formatFeetInches(room.cutHeightFt ?? 0)}',
+                        '${q.floodCutLf.toStringAsFixed(1)} lin ft, '
+                            '${q.floodCutSf.toStringAsFixed(1)} sq ft',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (room.cutHeightFt == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Tap the pencil to set a flood cut height.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend(this.color, this.label);
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Container(width: 16, height: 5, color: color),
+          const SizedBox(width: 6),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+}

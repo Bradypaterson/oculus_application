@@ -46,6 +46,9 @@ dependencies:
   intl: ^0.20.3
   uuid: ^4.7.0
   image_picker: ^1.2.4
+  flutter_roomplan: ^1.0.7
+  pdf: ^3.14.0
+  printing: ^6.0.0
 
 dev_dependencies:
   flutter_test:

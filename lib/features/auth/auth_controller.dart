@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../../core/backend_config.dart';
+import '../../data/local_data_guard.dart';
 import 'auth_repository.dart';
 import 'supabase_auth_repository.dart';
 
@@ -58,6 +59,7 @@ class AuthController extends Notifier<AuthState> {
     AppUser? user;
     if (keep) {
       user = await _repo.restoreSession();
+      if (user != null) await _guardLocalData(user);
     } else {
       await _repo.signOut();
     }
@@ -81,6 +83,7 @@ class AuthController extends Notifier<AuthState> {
     );
     try {
       final user = await _repo.signIn(username.trim(), password);
+      await _guardLocalData(user);
       await _storage.write(key: _kSavedUsername, value: user.username);
       await _storage.write(
         key: _kKeepSignedIn,
@@ -103,6 +106,15 @@ class AuthController extends Notifier<AuthState> {
         error: 'Something went wrong. Please try again.',
         savedUsername: state.savedUsername,
       );
+    }
+  }
+
+  /// Clears the device's local data if it belongs to a different company.
+  Future<void> _guardLocalData(AppUser user) async {
+    try {
+      await ref.read(localDataGuardProvider).ensure(user.companyId);
+    } catch (_) {
+      // Never block sign-in on this.
     }
   }
 

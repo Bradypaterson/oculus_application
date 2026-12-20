@@ -1,0 +1,300 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/database/app_database.dart';
+import '../jobs/job_repository.dart';
+import '../jobs/job_status.dart';
+import '../settings/company_settings.dart';
+import '../settings/settings_repository.dart';
+import 'add_photo_flow.dart';
+import 'photo_image.dart';
+import 'photo_repository.dart';
+import 'photo_viewer_screen.dart';
+
+enum _Show { all, unlabeled, labeled }
+
+enum _Sort {
+  newest('Newest'),
+  oldest('Oldest'),
+  room('Room A-Z');
+
+  const _Sort(this.label);
+  final String label;
+}
+
+/// All photos for one job, split into Unlabeled (no room) and Labeled
+/// (grouped by room). Search as you type, sort, and filter by category.
+class JobPhotosScreen extends ConsumerStatefulWidget {
+  const JobPhotosScreen({super.key, required this.jobId});
+
+  final String jobId;
+
+  @override
+  ConsumerState<JobPhotosScreen> createState() => _JobPhotosScreenState();
+}
+
+class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen> {
+  String _query = '';
+  _Show _show = _Show.all;
+  _Sort _sort = _Sort.newest;
+  String? _category;
+
+  bool _matches(Photo ph) {
+    if (_category != null && ph.category != _category) return false;
+    final words = _query
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty);
+    if (words.isEmpty) return true;
+    final hay = [
+      ph.caption,
+      ph.roomName,
+      photoCategoryLabel(ph.category),
+      ph.takenBy,
+    ].whereType<String>().join(' ').toLowerCase();
+    return words.every(hay.contains);
+  }
+
+  int _compare(Photo a, Photo b) {
+    switch (_sort) {
+      case _Sort.newest:
+        return b.takenAt.compareTo(a.takenAt);
+      case _Sort.oldest:
+        return a.takenAt.compareTo(b.takenAt);
+      case _Sort.room:
+        final c = (a.roomName ?? '')
+            .toLowerCase()
+            .compareTo((b.roomName ?? '').toLowerCase());
+        return c != 0 ? c : b.takenAt.compareTo(a.takenAt);
+    }
+  }
+
+  void _open(List<Photo> ordered, Photo ph) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PhotoViewerScreen(
+          photos: ordered,
+          initialIndex: ordered.indexWhere((p) => p.id == ph.id),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(String text, {bool sub = false}) {
+    final theme = Theme.of(context);
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, sub ? 8 : 16, 16, 6),
+        child: Text(
+          text,
+          style: sub
+              ? theme.textTheme.labelLarge
+              : theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _grid(List<Photo> list, List<Photo> ordered, {bool showRoom = false}) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 120,
+          mainAxisSpacing: 6,
+          crossAxisSpacing: 6,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, i) {
+            final ph = list[i];
+            return GestureDetector(
+              onTap: () => _open(ordered, ph),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PhotoImage(
+                      key: ValueKey(ph.id),
+                      photo: ph,
+                      cacheWidth: 300,
+                    ),
+                    if (showRoom && cleanRoom(ph.roomName) != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          color: Colors.black54,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          child: Text(
+                            ph.roomName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 11),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+          childCount: list.length,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final job = ref.watch(jobProvider(widget.jobId)).value;
+    final settings =
+        ref.watch(settingsProvider).value ?? CompanySettings.defaults();
+    final all =
+        ref.watch(jobPhotosProvider(widget.jobId)).value ?? const <Photo>[];
+
+    final filtered = all.where(_matches).toList()..sort(_compare);
+    final unlabeled =
+        filtered.where((p) => cleanRoom(p.roomName) == null).toList();
+    final labeled =
+        filtered.where((p) => cleanRoom(p.roomName) != null).toList();
+
+    // Labeled photos grouped by room (case-insensitive), rooms A-Z.
+    final rooms = <String, List<Photo>>{};
+    final roomNames = <String, String>{};
+    for (final ph in labeled) {
+      final key = ph.roomName!.trim().toLowerCase();
+      roomNames.putIfAbsent(key, () => ph.roomName!.trim());
+      rooms.putIfAbsent(key, () => []).add(ph);
+    }
+    final roomKeys = rooms.keys.toList()..sort();
+
+    // The order the photos appear on screen, used by the full-screen viewer.
+    final ordered = <Photo>[
+      if (_show != _Show.labeled) ...unlabeled,
+      if (_show != _Show.unlabeled)
+        for (final k in roomKeys) ...rooms[k]!,
+    ];
+
+    final urgent = job != null && settings.isUrgent(job.lossType);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(job?.clientName ?? 'Photos'),
+        backgroundColor: urgent ? emergencyColor : null,
+        foregroundColor: urgent ? Colors.white : null,
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Search room, notes, category, who took it',
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : const Icon(Icons.filter_alt, size: 18),
+              ),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                for (final (s, label) in [
+                  (_Show.all, 'All (${filtered.length})'),
+                  (_Show.unlabeled, 'Unlabeled (${unlabeled.length})'),
+                  (_Show.labeled, 'Labeled (${labeled.length})'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: _show == s,
+                      onSelected: (_) => setState(() => _show = s),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                const Text('Sort'),
+                const SizedBox(width: 8),
+                for (final s in _Sort.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(s.label),
+                      selected: _sort == s,
+                      onSelected: (_) => setState(() => _sort = s),
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: const Text('Any category'),
+                    selected: _category == null,
+                    onSelected: (_) => setState(() => _category = null),
+                  ),
+                ),
+                for (final e in photoCategories.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(e.value),
+                      selected: _category == e.key,
+                      onSelected: (_) => setState(
+                          () => _category = _category == e.key ? null : e.key),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: all.isEmpty
+                ? const Center(child: Text('No photos on this job yet.'))
+                : ordered.isEmpty
+                    ? const Center(child: Text('No photos match.'))
+                    : CustomScrollView(
+                        slivers: [
+                          if (_show != _Show.labeled && unlabeled.isNotEmpty) ...[
+                            _header('Unlabeled (${unlabeled.length})'),
+                            _grid(unlabeled, ordered),
+                          ],
+                          if (_show != _Show.unlabeled && labeled.isNotEmpty) ...[
+                            _header('Labeled (${labeled.length})'),
+                            for (final k in roomKeys) ...[
+                              _header('${roomNames[k]} (${rooms[k]!.length})',
+                                  sub: true),
+                              _grid(rooms[k]!, ordered),
+                            ],
+                          ],
+                          const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                        ],
+                      ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => addPhotoToJob(context, ref, widget.jobId),
+        icon: const Icon(Icons.add_a_photo_outlined),
+        label: const Text('Add photo'),
+      ),
+    );
+  }
+}

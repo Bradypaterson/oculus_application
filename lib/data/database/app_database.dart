@@ -5,7 +5,7 @@ import 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Jobs, Rooms, Photos, ChecklistItems, SyncQueue])
+@DriftDatabase(tables: [Jobs, Rooms, Photos, ChecklistItems, SyncQueue, JobAssignments])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'oculus'));
 
@@ -13,8 +13,24 @@ class AppDatabase extends _$AppDatabase {
   /// 2 = jobs got startAt / endAt and new status values
   /// 3 = job category + work type, richer checklist items
   /// 4 = job notes, photo takenBy
+  /// 5 = crew assignments (job_assignments table)
+  /// 6 = photo room name
+  /// 7 = room scan columns (areas, plan, usdz)
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 7;
+
+  /// Removes every row from every table. Used when a different company signs
+  /// in on this device. Children first, because of foreign keys.
+  Future<void> wipeAll() async {
+    await transaction(() async {
+      await delete(checklistItems).go();
+      await delete(photos).go();
+      await delete(jobAssignments).go();
+      await delete(rooms).go();
+      await delete(jobs).go();
+      await delete(syncQueue).go();
+    });
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -45,6 +61,19 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await m.addColumn(jobs, jobs.notes);
             await m.addColumn(photos, photos.takenBy);
+          }
+          if (from < 5) {
+            await m.createTable(jobAssignments);
+          }
+          if (from < 6) {
+            await m.addColumn(photos, photos.roomName);
+          }
+          if (from < 7) {
+            await m.addColumn(rooms, rooms.usdzPath);
+            await m.addColumn(rooms, rooms.floorAreaSqFt);
+            await m.addColumn(rooms, rooms.wallAreaSqFt);
+            await m.addColumn(rooms, rooms.perimeterFt);
+            await m.addColumn(rooms, rooms.planJson);
           }
         },
         beforeOpen: (details) async {

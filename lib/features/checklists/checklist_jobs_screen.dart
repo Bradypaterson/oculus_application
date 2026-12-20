@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
+import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
@@ -10,11 +11,19 @@ import 'checklist_repository.dart';
 import 'job_checklist_screen.dart';
 
 /// Home tile "Checklists": every job with its progress. Tap to open its checklist.
-class ChecklistJobsScreen extends ConsumerWidget {
+class ChecklistJobsScreen extends ConsumerStatefulWidget {
   const ChecklistJobsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChecklistJobsScreen> createState() =>
+      _ChecklistJobsScreenState();
+}
+
+class _ChecklistJobsScreenState extends ConsumerState<ChecklistJobsScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
     final jobs = ref.watch(jobsProvider);
     final settings =
         ref.watch(settingsProvider).value ?? CompanySettings.defaults();
@@ -22,14 +31,22 @@ class ChecklistJobsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checklists')),
-      body: jobs.when(
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: JobSearchField(onChanged: (v) => setState(() => _query = v)),
+          ),
+          Expanded(
+            child: jobs.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Database error: $e')),
         data: (list) {
           if (list.isEmpty) {
             return const Center(child: Text('No jobs yet.'));
           }
-          final sorted = [...list]..sort((a, b) {
+          final sorted = [...list.where((j) => jobMatchesQuery(j, _query))]
+            ..sort((a, b) {
               final ua = settings.isUrgent(a.lossType);
               final ub = settings.isUrgent(b.lossType);
               if (ua != ub) return ua ? -1 : 1;
@@ -39,6 +56,10 @@ class ChecklistJobsScreen extends ConsumerWidget {
               if (sb == null) return -1;
               return sa.compareTo(sb);
             });
+
+          if (sorted.isEmpty) {
+            return const Center(child: Text('No jobs match.'));
+          }
 
           return ListView.separated(
             itemCount: sorted.length,
@@ -86,6 +107,9 @@ class ChecklistJobsScreen extends ConsumerWidget {
             },
           );
         },
+            ),
+          ),
+        ],
       ),
     );
   }

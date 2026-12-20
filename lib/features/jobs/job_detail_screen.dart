@@ -9,6 +9,9 @@ import '../checklists/job_checklist_screen.dart';
 import '../photos/job_photos_section.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
+import '../rooms/job_rooms_screen.dart';
+import '../rooms/room_repository.dart';
+import 'job_crew_section.dart';
 import 'job_form_screen.dart';
 import 'job_repository.dart';
 import 'job_status.dart';
@@ -240,6 +243,7 @@ class JobDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          JobCrewSection(jobId: job.id),
           // Checklist
           Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -269,6 +273,26 @@ class JobDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          if (canManage)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                leading: const Icon(Icons.view_in_ar),
+                title: const Text('Rooms'),
+                subtitle: Text(() {
+                  final n = ref.watch(roomCountsProvider).value?[job.id] ?? 0;
+                  return n == 0
+                      ? 'Scan or measure rooms'
+                      : '$n room${n == 1 ? '' : 's'}';
+                }()),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => JobRoomsScreen(jobId: job.id),
+                  ),
+                ),
+              ),
+            ),
           // Photos
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
