@@ -1,0 +1,62 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+
+import '../../core/backend_config.dart';
+import '../../data/database/app_database.dart';
+import '../../data/database/database_provider.dart';
+
+final jobWeatherProvider = Provider<JobWeather>(
+  (ref) => JobWeather(ref.watch(databaseProvider)),
+);
+
+/// Records the outdoor weather once, when a job is created.
+///
+/// The job-weather server function looks the place up and reads the weather.
+/// If there is no connection or the place can't be found, the fields stay
+/// empty: filling them in later would record the wrong moment.
+class JobWeather {
+  JobWeather(this._db);
+  final AppDatabase _db;
+
+  /// Never throws, so it can run in the background after the job is saved.
+  Future<void> recordFor(String jobId, String address) async {
+    if (!backendConfigured) return;
+    try {
+      final res = await sb.Supabase.instance.client.functions
+          .invoke('job-weather', body: {'address': address})
+          .timeout(const Duration(seconds: 25));
+      final d = res.data;
+      if (d is! Map || d['found'] != true) return;
+
+      final job = await (_db.select(_db.jobs)
+            ..where((j) => j.id.equals(jobId)))
+          .getSingleOrNull();
+      if (job == null || job.weatherAt != null) return;
+
+      // Times are stored to the second. Make sure this one differs from the
+      // job's, so a sync already in progress can't mistake it for uploaded.
+      final now = DateTime.now();
+      final floor = job.updatedAt.add(const Duration(seconds: 1));
+      await (_db.update(_db.jobs)
+            ..where((j) => j.id.equals(jobId) & j.weatherAt.isNull()))
+          .write(
+        JobsCompanion(
+          weatherTempC: Value((d['temp_c'] as num).toDouble()),
+          weatherHumidity: Value((d['humidity'] as num).toDouble()),
+          weatherDewPointC: Value((d['dew_point_c'] as num).toDouble()),
+          weatherAt: Value(DateTime.parse(d['at'] as String).toLocal()),
+          weatherPlace: Value(d['place'] as String?),
+          updatedAt: Value(now.isAfter(floor) ? now : floor),
+          syncStatus: const Value('pending'),
+        ),
+      );
+    } catch (_) {
+      // Leave it empty.
+    }
+  }
+}
+
+/// "4.2 °C (40 °F)"
+String formatTemp(double c) =>
+    '${c.toStringAsFixed(1)} °C (${(c * 9 / 5 + 32).round()} °F)';

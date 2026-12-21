@@ -44,6 +44,19 @@ String? cleanRoom(String? room) {
   return t.isEmpty ? null : t;
 }
 
+/// The photo's file on this device, or null.
+/// iOS moves an app's folder when the app is updated, so the full path saved
+/// earlier can go stale. The file is still there: look for it in today's folder.
+Future<File?> existingPhotoFile(Photo photo) async {
+  if (photo.localPath.isEmpty) return null;
+  final saved = File(photo.localPath);
+  if (await saved.exists()) return saved;
+  final docs = await getApplicationDocumentsDirectory();
+  final moved = File(
+      p.join(docs.path, 'photos', photo.jobId, p.basename(photo.localPath)));
+  return await moved.exists() ? moved : null;
+}
+
 /// Photo counts per job, with the newest photo for a thumbnail.
 class PhotoStats {
   const PhotoStats({this.total = 0, this.unlabeled = 0, this.latest});
@@ -55,7 +68,7 @@ class PhotoStats {
 final photoStatsProvider = StreamProvider<Map<String, PhotoStats>>((ref) {
   final db = ref.watch(databaseProvider);
   final query = db.select(db.photos)
-    ..where((ph) => ph.deletedAt.isNull())
+    ..where((ph) => ph.deletedAt.isNull() & ph.itemId.isNull())
     ..orderBy([(ph) => OrderingTerm.desc(ph.takenAt)]);
   return query.watch().map((rows) {
     final result = <String, PhotoStats>{};
@@ -93,12 +106,14 @@ final photoRepositoryProvider = Provider<PhotoRepository>(
   (ref) => PhotoRepository(ref.watch(databaseProvider)),
 );
 
-/// Newest first, deleted photos hidden.
+/// Newest first, deleted photos hidden. Photos of affected items are not
+/// included; they show with their item.
 final jobPhotosProvider =
     StreamProvider.family<List<Photo>, String>((ref, jobId) {
   final db = ref.watch(databaseProvider);
   final query = db.select(db.photos)
-    ..where((ph) => ph.jobId.equals(jobId) & ph.deletedAt.isNull())
+    ..where((ph) =>
+        ph.jobId.equals(jobId) & ph.deletedAt.isNull() & ph.itemId.isNull())
     ..orderBy([(ph) => OrderingTerm.desc(ph.takenAt)]);
   return query.watch();
 });
@@ -116,6 +131,7 @@ class PhotoRepository {
     String? caption,
     String? takenBy,
     String? roomName,
+    String? itemId,
   }) async {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(docs.path, 'photos', jobId));
@@ -137,6 +153,7 @@ class PhotoRepository {
             caption: Value(caption),
             takenBy: Value(takenBy),
             roomName: Value(cleanRoom(roomName)),
+            itemId: Value(itemId),
           ),
         );
     return id;
@@ -169,9 +186,8 @@ class PhotoRepository {
   /// downloaded the first time it is needed. Returns null if it can't be had
   /// (offline, or removed).
   Future<String?> localFileFor(Photo photo) async {
-    if (photo.localPath.isNotEmpty && await File(photo.localPath).exists()) {
-      return photo.localPath;
-    }
+    final file = await existingPhotoFile(photo);
+    if (file != null) return file.path;
     final remote = photo.remotePath;
     if (remote == null || !backendConfigured) return null;
 

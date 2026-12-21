@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../settings/company_settings.dart';
+import 'job_address.dart';
 import 'job_status.dart';
 
 /// One job by id; null if it was deleted.
@@ -28,7 +29,7 @@ class JobRepository {
   /// Creates the job AND its checklist, copied from the work type's template.
   Future<String> create({
     required String clientName,
-    required String propertyAddress,
+    required List<JobAddress> addresses,
     String? claimNumber,
     required String jobCategory,
     required String workType,
@@ -48,7 +49,8 @@ class JobRepository {
             JobsCompanion.insert(
               id: id,
               clientName: clientName,
-              propertyAddress: propertyAddress,
+              propertyAddress: mainAddress(addresses),
+              addressesJson: Value(encodeAddresses(addresses)),
               lossType: workType,
               jobCategory: Value(jobCategory),
               claimNumber: Value(claimNumber),
@@ -70,7 +72,7 @@ class JobRepository {
   Future<void> update(
     String id, {
     required String clientName,
-    required String propertyAddress,
+    required List<JobAddress> addresses,
     String? claimNumber,
     required String jobCategory,
     required String workType,
@@ -92,7 +94,8 @@ class JobRepository {
       await (_db.update(_db.jobs)..where((j) => j.id.equals(id))).write(
         JobsCompanion(
           clientName: Value(clientName),
-          propertyAddress: Value(propertyAddress),
+          propertyAddress: Value(mainAddress(addresses)),
+          addressesJson: Value(encodeAddresses(addresses)),
           claimNumber: Value(claimNumber),
           jobCategory: Value(jobCategory),
           lossType: Value(workType),

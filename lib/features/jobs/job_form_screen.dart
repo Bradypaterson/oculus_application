@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,8 +8,37 @@ import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
+import 'job_address.dart';
 import 'job_repository.dart';
 import 'job_status.dart';
+import 'job_weather.dart';
+
+/// One address being edited: a label and the address itself.
+class _AddressRow {
+  _AddressRow(String label, String address)
+      : choice = addressLabels.contains(label) ? label : _other,
+        custom = TextEditingController(
+            text: addressLabels.contains(label) ? '' : label),
+        address = TextEditingController(text: address);
+
+  static const _other = 'Other';
+
+  String choice;
+  final TextEditingController custom;
+  final TextEditingController address;
+
+  bool get isOther => choice == _other;
+
+  JobAddress get value => JobAddress(
+        label: isOther ? custom.text.trim() : choice,
+        address: address.text.trim(),
+      );
+
+  void dispose() {
+    custom.dispose();
+    address.dispose();
+  }
+}
 
 /// Create a job (job == null) or edit/view an existing one.
 /// Roles without `canManageJobs` get a read-only view (plus the checklist).
@@ -23,7 +54,7 @@ class JobFormScreen extends ConsumerStatefulWidget {
 class _JobFormScreenState extends ConsumerState<JobFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _client;
-  late final TextEditingController _address;
+  late final List<_AddressRow> _addresses;
   late final TextEditingController _claim;
   late final TextEditingController _phone;
   late final TextEditingController _carrier;
@@ -45,7 +76,12 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
     final settings =
         ref.read(settingsProvider).value ?? CompanySettings.defaults();
     _client = TextEditingController(text: j?.clientName ?? '');
-    _address = TextEditingController(text: j?.propertyAddress ?? '');
+    _addresses = [
+      if (j == null)
+        _AddressRow(riskLocationLabel, '')
+      else
+        for (final a in j.addresses) _AddressRow(a.label, a.address),
+    ];
     _claim = TextEditingController(text: j?.claimNumber ?? '');
     _phone = TextEditingController(text: j?.clientPhone ?? '');
     _carrier = TextEditingController(text: j?.insuranceCarrier ?? '');
@@ -63,7 +99,9 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
   @override
   void dispose() {
     _client.dispose();
-    _address.dispose();
+    for (final a in _addresses) {
+      a.dispose();
+    }
     _claim.dispose();
     _phone.dispose();
     _carrier.dispose();
@@ -128,6 +166,8 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
     }
     setState(() => _saving = true);
     final repo = ref.read(jobRepositoryProvider);
+    final weather = ref.read(jobWeatherProvider);
+    final addresses = [for (final a in _addresses) a.value];
     final settings =
         ref.read(settingsProvider).value ?? CompanySettings.defaults();
     String? opt(TextEditingController c) =>
@@ -136,9 +176,9 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
     final checklist = settings.checklistFor(_workType);
     try {
       if (widget.job == null) {
-        await repo.create(
+        final id = await repo.create(
           clientName: _client.text.trim(),
-          propertyAddress: _address.text.trim(),
+          addresses: addresses,
           claimNumber: claim,
           jobCategory: _category,
           workType: _workType,
@@ -152,11 +192,13 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
           branch: opt(_branch),
           notes: opt(_notes),
         );
+        // Runs in the background; saving never waits for the weather.
+        unawaited(weather.recordFor(id, mainAddress(addresses)));
       } else {
         await repo.update(
           widget.job!.id,
           clientName: _client.text.trim(),
-          propertyAddress: _address.text.trim(),
+          addresses: addresses,
           claimNumber: claim,
           jobCategory: _category,
           workType: _workType,
@@ -203,6 +245,86 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Starts the new row on the first label not used yet.
+  void _addAddress() {
+    final used = {for (final a in _addresses) a.choice};
+    final label = addressLabels.firstWhere(
+      (l) => !used.contains(l),
+      orElse: () => '',
+    );
+    setState(() => _addresses.add(_AddressRow(label, '')));
+  }
+
+  void _removeAddress(int i) {
+    final row = _addresses[i];
+    setState(() => _addresses.removeAt(i));
+    // Its text boxes are still on screen until this frame is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+  }
+
+  List<Widget> _addressFields(int i, bool canEdit) {
+    final row = _addresses[i];
+    return [
+      Row(
+        key: ObjectKey(row),
+        children: [
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: row.choice,
+              decoration: const InputDecoration(
+                labelText: 'Address type',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final l in [...addressLabels, _AddressRow._other])
+                  DropdownMenuItem(value: l, child: Text(l)),
+              ],
+              onChanged: canEdit
+                  ? (v) => setState(() => row.choice = v ?? row.choice)
+                  : null,
+            ),
+          ),
+          if (canEdit && _addresses.length > 1)
+            IconButton(
+              tooltip: 'Remove address',
+              icon: const Icon(Icons.close),
+              onPressed: () => _removeAddress(i),
+            ),
+        ],
+      ),
+      if (row.isOther) ...[
+        const SizedBox(height: 8),
+        TextFormField(
+          key: ValueKey(row.custom),
+          controller: row.custom,
+          enabled: canEdit,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Label',
+            hintText: 'Cottage, storage unit...',
+            border: OutlineInputBorder(),
+          ),
+          validator: (v) =>
+              (v == null || v.trim().isEmpty) ? 'Enter a label' : null,
+        ),
+      ],
+      const SizedBox(height: 8),
+      TextFormField(
+        key: ValueKey(row.address),
+        controller: row.address,
+        enabled: canEdit,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(
+          labelText: 'Address',
+          hintText: '12 Main St, Hamilton, ON L8P 1A1',
+          border: OutlineInputBorder(),
+        ),
+        validator: (v) =>
+            (v == null || v.trim().isEmpty) ? 'Enter the address' : null,
+      ),
+    ];
+  }
+
   Widget _dateTile(
     String label,
     IconData icon,
@@ -245,221 +367,228 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        // Not a ListView: that drops fields scrolled off screen, and dropped
+        // fields are skipped when the form is checked.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
-            if (urgent)
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: emergencyColor.withValues(alpha: 0.1),
-                  border: Border.all(color: emergencyColor),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.warning_amber_rounded, color: emergencyColor),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Emergency job. It is highlighted everywhere jobs are shown.',
-                        style: TextStyle(
-                          color: emergencyColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            TextFormField(
-              controller: _client,
-              enabled: canEdit,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Client name',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Enter a client name' : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _address,
-              enabled: canEdit,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Property address',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Enter the property address'
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _claim,
-              enabled: canEdit,
-              decoration: const InputDecoration(
-                labelText: 'Claim number (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _phone,
-              enabled: canEdit,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Client phone (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _carrier,
-              enabled: canEdit,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Insurance carrier (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _adjuster,
-              enabled: canEdit,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Adjuster name (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _branch,
-              enabled: canEdit,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Branch (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              decoration: const InputDecoration(
-                labelText: 'Job type',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final o in _withCurrent(settings.jobCategories, _category))
-                  DropdownMenuItem(value: o.id, child: Text(o.label)),
-              ],
-              onChanged: canEdit
-                  ? (v) => setState(() => _category = v ?? _category)
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _workType,
-              decoration: const InputDecoration(
-                labelText: 'Work type',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final o in _withCurrent(settings.workTypes, _workType))
-                  DropdownMenuItem(
-                    value: o.id,
-                    child: Row(
-                      children: [
-                        if (o.urgent) ...[
-                          const Icon(Icons.warning_amber_rounded,
-                              size: 18, color: emergencyColor),
-                          const SizedBox(width: 6),
-                        ],
-                        Text(o.label),
-                      ],
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (urgent)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: emergencyColor.withValues(alpha: 0.1),
+                    border: Border.all(color: emergencyColor),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-              ],
-              onChanged: canEdit
-                  ? (v) => setState(() => _workType = v ?? _workType)
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<JobStatus>(
-              initialValue: _status,
-              decoration: const InputDecoration(
-                labelText: 'Status',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final s in JobStatus.values)
-                  DropdownMenuItem(
-                    value: s,
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: s.color,
-                            shape: BoxShape.circle,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: emergencyColor),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Emergency job. It is highlighted everywhere jobs are shown.',
+                          style: TextStyle(
+                            color: emergencyColor,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Text(s.label),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                ),
+              TextFormField(
+                controller: _client,
+                enabled: canEdit,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Client name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Enter a client name' : null,
+              ),
+              const SizedBox(height: 16),
+              for (var i = 0; i < _addresses.length; i++) ...[
+                if (i > 0) const SizedBox(height: 16),
+                ..._addressFields(i, canEdit),
               ],
-              onChanged:
-                  canEdit ? (v) => setState(() => _status = v ?? _status) : null,
-            ),
-            TextFormField(
-              controller: _notes,
-              enabled: canEdit,
-              minLines: 3,
-              maxLines: 8,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _dateTile('Starts', Icons.event, _start,
-                canEdit ? _pickStart : null),
-            _dateTile('Ends', Icons.event_available, _end,
-                canEdit ? _pickEnd : null),
-            if (_dateError != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  _dateError!,
-                  style: TextStyle(color: theme.colorScheme.error),
+              if (canEdit)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _addAddress,
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: const Text('Add another address'),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _claim,
+                enabled: canEdit,
+                decoration: const InputDecoration(
+                  labelText: 'Claim number (optional)',
+                  border: OutlineInputBorder(),
                 ),
               ),
-            if (canEdit) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _phone,
+                enabled: canEdit,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Client phone (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _carrier,
+                enabled: canEdit,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Insurance carrier (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _adjuster,
+                enabled: canEdit,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Adjuster name (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _branch,
+                enabled: canEdit,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Branch (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: const InputDecoration(
+                  labelText: 'Job type',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final o in _withCurrent(settings.jobCategories, _category))
+                    DropdownMenuItem(value: o.id, child: Text(o.label)),
+                ],
+                onChanged: canEdit
+                    ? (v) => setState(() => _category = v ?? _category)
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _workType,
+                decoration: const InputDecoration(
+                  labelText: 'Work type',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final o in _withCurrent(settings.workTypes, _workType))
+                    DropdownMenuItem(
+                      value: o.id,
+                      child: Row(
+                        children: [
+                          if (o.urgent) ...[
+                            const Icon(Icons.warning_amber_rounded,
+                                size: 18, color: emergencyColor),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(o.label),
+                        ],
+                      ),
+                    ),
+                ],
+                onChanged: canEdit
+                    ? (v) => setState(() => _workType = v ?? _workType)
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<JobStatus>(
+                initialValue: _status,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final s in JobStatus.values)
+                    DropdownMenuItem(
+                      value: s,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: s.color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(s.label),
+                        ],
+                      ),
+                    ),
+                ],
+                onChanged:
+                    canEdit ? (v) => setState(() => _status = v ?? _status) : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _notes,
+                enabled: canEdit,
+                minLines: 3,
+                maxLines: 8,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
               const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: _saving
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(widget.job == null ? 'Create job' : 'Save changes'),
+              _dateTile('Starts', Icons.event, _start,
+                  canEdit ? _pickStart : null),
+              _dateTile('Ends', Icons.event_available, _end,
+                  canEdit ? _pickEnd : null),
+              if (_dateError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    _dateError!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                 ),
-              ),
+              if (canEdit) ...[
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: _saving
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(widget.job == null ? 'Create job' : 'Save changes'),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

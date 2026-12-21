@@ -16,7 +16,7 @@ class Room3DView extends StatefulWidget {
 }
 
 class _Room3DViewState extends State<Room3DView> {
-  double _yaw = 0.6;
+  double _yaw = 0.4;
   double _pitch = 0.6;
   double _zoom = 1;
   double _startZoom = 1;
@@ -32,7 +32,7 @@ class _Room3DViewState extends State<Room3DView> {
             behavior: HitTestBehavior.opaque,
             onScaleStart: (_) => _startZoom = _zoom,
             onScaleUpdate: (d) => setState(() {
-              _yaw += d.focalPointDelta.dx * 0.01;
+              _yaw -= d.focalPointDelta.dx * 0.01;
               _pitch = (_pitch + d.focalPointDelta.dy * 0.01).clamp(0.0, 1.5);
               if (d.pointerCount > 1) {
                 _zoom = (_startZoom * d.scale).clamp(0.4, 4.0);
@@ -69,7 +69,7 @@ class _Room3DViewState extends State<Room3DView> {
               tooltip: 'Reset view',
               icon: const Icon(Icons.refresh),
               onPressed: () => setState(() {
-                _yaw = 0.6;
+                _yaw = 0.4;
                 _pitch = 0.6;
                 _zoom = 1;
               }),
@@ -162,8 +162,11 @@ class _Room3DPainter extends CustomPainter {
       final x1 = dx * cosY - dy * sinY;
       final y1 = dx * sinY + dy * cosY;
       final sx = x1;
-      final sy = -(dz * cosP + y1 * sinP);
-      final depth = y1 * cosP - dz * sinP;
+      // The camera stands on the +y side looking down, so +y (the bottom of the
+      // 2D plan) is nearest and lowest on screen. Using the other side would
+      // show the room mirrored.
+      final sy = y1 * sinP - dz * cosP;
+      final depth = -y1 * cosP - dz * sinP;
       return (sx, sy, depth);
     }
 

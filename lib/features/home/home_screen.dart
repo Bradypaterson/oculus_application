@@ -9,11 +9,14 @@ import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_repository.dart';
+import '../auth/change_password_dialog.dart';
+import '../auth/user_role.dart';
 import '../checklists/checklist_jobs_screen.dart';
 import '../jobs/job_status.dart';
 import '../jobs/jobs_screen.dart';
 import '../photos/photos_hub_screen.dart';
 import '../rooms/room_scanner_hub_screen.dart';
+import '../selections/selections_hub_screen.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import '../settings/settings_screen.dart';
@@ -36,6 +39,8 @@ final _tiles = <_Tile>[
       builder: () => const ChecklistJobsScreen()),
   _Tile('Photos', Icons.photo_camera_outlined,
       builder: () => const PhotosHubScreen()),
+  _Tile('Selections', Icons.format_paint_outlined,
+      builder: () => const SelectionsHubScreen()),
   const _Tile('Moisture Logs', Icons.water_drop_outlined),
   _Tile('Room Scanner', Icons.square_foot,
       visibleTo: (u) => u.role.canManageJobs,
@@ -121,6 +126,15 @@ class HomeScreen extends ConsumerWidget {
         title: const Text('Oculus'),
         actions: [
           const SyncIndicator(),
+          if (user.role == UserRole.owner || user.isPlatformAdmin)
+            IconButton(
+              tooltip: 'Change password',
+              icon: const Icon(Icons.key_outlined),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const ChangePasswordDialog(),
+              ),
+            ),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),

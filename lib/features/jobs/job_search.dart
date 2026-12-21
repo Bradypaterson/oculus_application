@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import 'job_address.dart';
 
 /// Every word typed must appear somewhere in the job's client, address, claim
 /// number, phone, carrier, adjuster or branch. Empty search matches everything.
@@ -13,7 +14,7 @@ bool jobMatchesQuery(Job job, String query) {
   if (words.isEmpty) return true;
   final hay = [
     job.clientName,
-    job.propertyAddress,
+    for (final a in job.addresses) a.address,
     job.claimNumber,
     job.clientPhone,
     job.insuranceCarrier,
