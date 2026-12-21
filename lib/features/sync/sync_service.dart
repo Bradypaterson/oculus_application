@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
+import '../../data/local_data_guard.dart';
+import '../photos/photo_repository.dart' show existingPhotoFile;
 
 final syncServiceProvider = Provider<SyncService>(
   (ref) => SyncService(ref.watch(databaseProvider)),
@@ -25,7 +27,7 @@ const _batchSize = 50;
 ///       updated_at) and applies it locally. A local row that is still waiting
 ///       to be pushed is never overwritten.
 ///
-/// Order matters because of foreign keys: jobs, then photos, then crew, then
+/// Order matters because of foreign keys: jobs come first, and photos before
 /// checklist items (a checklist item can point at a proof photo).
 class SyncService {
   SyncService(this._db);
@@ -66,7 +68,15 @@ class SyncService {
     final rooms = await (_db.select(_db.rooms)
           ..where((t) => t.syncStatus.isNotValue('synced')))
         .get();
+    final affected = await (_db.select(_db.affectedItems)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    final selections = await (_db.select(_db.customerSelections)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
     return jobs.length +
+        affected.length +
+        selections.length +
         crew.length +
         items.length +
         photos.length +
@@ -86,9 +96,11 @@ class SyncService {
     }
 
     // Only owners and managers change jobs, crew or add checklist steps.
-    // Everyone can push checklist ticks and photos.
+    // Everyone can push checklist ticks, photos and affected items.
     if (canManage) await guard(() => _pushJobs(companyId));
     if (canManage) await guard(() => _pushRooms(companyId));
+    if (canManage) await guard(() => _pushSelections(companyId));
+    await guard(() => _pushItems(companyId));
     await guard(() => _pushPhotos(companyId));
     if (canManage) await guard(() => _pushCrew(companyId));
     await guard(() => _pushChecklist(companyId, canManage));
@@ -121,6 +133,12 @@ class SyncService {
             'adjuster_name': r.adjusterName,
             'crew_lead_id': r.crewLeadId,
             'notes': r.notes,
+            'addresses_json': r.addressesJson,
+            'weather_temp_c': r.weatherTempC,
+            'weather_humidity': r.weatherHumidity,
+            'weather_dew_point_c': r.weatherDewPointC,
+            'weather_at': _iso(r.weatherAt),
+            'weather_place': r.weatherPlace,
             'created_at': _iso(r.createdAt),
             'deleted_at': _iso(r.deletedAt),
           },
@@ -164,6 +182,70 @@ class SyncService {
         await (_db.update(_db.rooms)
               ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
             .write(const RoomsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _pushItems(String companyId) async {
+    final rows = await (_db.select(_db.affectedItems)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('affected_items').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'name': r.name,
+            'category': r.category,
+            'condition': r.condition,
+            'quantity': r.quantity,
+            'room_name': r.roomName,
+            'notes': r.notes,
+            'recorded_by': r.recordedBy,
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.affectedItems)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const AffectedItemsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _pushSelections(String companyId) async {
+    final rows = await (_db.select(_db.customerSelections)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('customer_selections').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'kind': r.kind,
+            'room_name': r.roomName,
+            'product': r.product,
+            'brand': r.brand,
+            'color_name': r.colorName,
+            'color_code': r.colorCode,
+            'finish': r.finish,
+            'quantity': r.quantity,
+            'notes': r.notes,
+            'recorded_by': r.recordedBy,
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.customerSelections)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(
+                const CustomerSelectionsCompanion(syncStatus: Value('synced')));
       }
     }
   }
@@ -257,8 +339,8 @@ class SyncService {
 
         // 1. Upload the picture itself, once.
         if (remotePath == null) {
-          final file = File(r.localPath);
-          if (r.localPath.isEmpty || !await file.exists()) {
+          final file = await existingPhotoFile(r);
+          if (file == null) {
             throw Exception('Photo file is missing on this device.');
           }
           final ext = p.extension(r.localPath).toLowerCase();
@@ -296,6 +378,7 @@ class SyncService {
           'longitude': r.longitude,
           'taken_by': r.takenBy,
           'room_name': r.roomName,
+          'item_id': r.itemId,
           'created_at': _iso(r.createdAt),
           'deleted_at': _iso(r.deletedAt),
         };
@@ -317,6 +400,8 @@ class SyncService {
   Future<void> _pull(String companyId) async {
     await _pullTable('jobs', companyId, _applyJobs);
     await _pullTable('rooms', companyId, _applyRooms);
+    await _pullTable('affected_items', companyId, _applyItems);
+    await _pullTable('customer_selections', companyId, _applySelections);
     await _pullTable('photos', companyId, _applyPhotos);
     await _pullTable('job_assignments', companyId, _applyCrew);
     await _pullTable('checklist_items', companyId, _applyChecklist);
@@ -327,7 +412,7 @@ class SyncService {
     String companyId,
     Future<void> Function(List<Map<String, dynamic>> rows) apply,
   ) async {
-    final key = 'sync_cursor_${table}_$companyId';
+    final key = syncCursorKey(table, companyId);
     var cursor = await _store.read(key: key) ?? '1970-01-01T00:00:00.000Z';
 
     while (true) {
@@ -376,6 +461,14 @@ class SyncService {
               adjusterName: Value(m['adjuster_name'] as String?),
               crewLeadId: Value(m['crew_lead_id'] as String?),
               notes: Value(m['notes'] as String?),
+              addressesJson: Value(m['addresses_json'] as String?),
+              weatherTempC: Value((m['weather_temp_c'] as num?)?.toDouble()),
+              weatherHumidity:
+                  Value((m['weather_humidity'] as num?)?.toDouble()),
+              weatherDewPointC:
+                  Value((m['weather_dew_point_c'] as num?)?.toDouble()),
+              weatherAt: Value(_dt(m['weather_at'])),
+              weatherPlace: Value(m['weather_place'] as String?),
               createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
               updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
               deletedAt: Value(_dt(m['deleted_at'])),
@@ -437,7 +530,65 @@ class SyncService {
               longitude: Value((m['longitude'] as num?)?.toDouble()),
               uploadStatus: const Value('uploaded'),
               takenBy: Value(m['taken_by'] as String?),
+              itemId: Value(m['item_id'] as String?),
               roomName: Value(m['room_name'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applyItems(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.affectedItems)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.affectedItems).insertOnConflictUpdate(
+            AffectedItemsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              name: Value(m['name'] as String),
+              category: Value(m['category'] as String),
+              condition: Value(m['condition'] as String),
+              quantity: Value((m['quantity'] as num?)?.toInt() ?? 1),
+              roomName: Value(m['room_name'] as String?),
+              notes: Value(m['notes'] as String?),
+              recordedBy: Value(m['recorded_by'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applySelections(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.customerSelections)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.customerSelections).insertOnConflictUpdate(
+            CustomerSelectionsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              kind: Value(m['kind'] as String),
+              roomName: Value(m['room_name'] as String?),
+              product: Value(m['product'] as String?),
+              brand: Value(m['brand'] as String?),
+              colorName: Value(m['color_name'] as String?),
+              colorCode: Value(m['color_code'] as String?),
+              finish: Value(m['finish'] as String?),
+              quantity: Value(m['quantity'] as String?),
+              notes: Value(m['notes'] as String?),
+              recordedBy: Value(m['recorded_by'] as String?),
               createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
               updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
               deletedAt: Value(_dt(m['deleted_at'])),

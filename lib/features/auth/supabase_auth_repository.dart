@@ -92,6 +92,38 @@ class SupabaseAuthRepository implements AuthRepository {
     await _storage.delete(key: _kProfileCache);
   }
 
+  @override
+  Future<void> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) throw const AuthException('Please sign in again.');
+    try {
+      // Prove it is really them, not someone holding an unlocked phone.
+      await _client.auth.signInWithPassword(email: email, password: current);
+    } on sb.AuthException catch (e) {
+      throw AuthException(
+        e.message.toLowerCase().contains('invalid login credentials')
+            ? 'Your current password is not right.'
+            : e.message,
+      );
+    } catch (_) {
+      throw const AuthException("Can't reach the server. Check your connection.");
+    }
+    try {
+      await _client.auth.updateUser(sb.UserAttributes(password: next));
+    } on sb.AuthException catch (e) {
+      throw AuthException(e.message);
+    } catch (_) {
+      throw const AuthException("Can't reach the server. Check your connection.");
+    }
+    try {
+      // Anyone still signed in with the old password on another device is out.
+      await _client.auth.signOut(scope: sb.SignOutScope.others);
+    } catch (_) {}
+  }
+
   Future<AppUser> _loadProfile(String uid) async {
     final row = await _client
         .from('profiles')

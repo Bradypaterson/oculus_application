@@ -6,15 +6,21 @@ import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
 import '../checklists/checklist_repository.dart';
 import '../checklists/job_checklist_screen.dart';
+import '../items/affected_item_repository.dart';
+import '../photos/job_photos_screen.dart';
 import '../photos/job_photos_section.dart';
+import '../selections/job_selections_screen.dart';
+import '../selections/selection_repository.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import '../rooms/job_rooms_screen.dart';
 import '../rooms/room_repository.dart';
+import 'job_address.dart';
 import 'job_crew_section.dart';
 import 'job_form_screen.dart';
 import 'job_repository.dart';
 import 'job_status.dart';
+import 'job_weather.dart';
 
 /// Everything about one job.
 /// Owners and managers can edit details, change status and delete.
@@ -298,6 +304,46 @@ class JobDetailScreen extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: JobPhotosSection(jobId: job.id),
           ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.chair_outlined),
+              title: const Text('Affected items'),
+              subtitle: Text(() {
+                final items = ref.watch(jobItemsProvider(job.id)).value ??
+                    const <AffectedItem>[];
+                if (items.isEmpty) return 'Damaged or non-salvageable contents';
+                final lost =
+                    items.where((i) => i.condition == 'non_salvageable').length;
+                return '${items.length - lost} damaged, $lost non-salvageable';
+              }()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => JobPhotosScreen(jobId: job.id, initialTab: 1),
+                ),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.format_paint_outlined),
+              title: const Text('Customer selections'),
+              subtitle: Text(() {
+                final n = ref.watch(selectionCountsProvider).value?[job.id] ?? 0;
+                return n == 0
+                    ? 'Flooring, tile, baseboards, paint'
+                    : '$n selection${n == 1 ? '' : 's'}';
+              }()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => JobSelectionsScreen(jobId: job.id),
+                ),
+              ),
+            ),
+          ),
           section('Schedule', [
             row(Icons.play_arrow_outlined, 'Starts',
                 job.startAt == null
@@ -310,10 +356,37 @@ class JobDetailScreen extends ConsumerWidget {
             row(Icons.timelapse, 'Length', durationText),
           ]),
           section('Property & claim', [
-            row(Icons.home_outlined, 'Address', job.propertyAddress),
+            for (final a in job.addresses)
+              row(
+                a.label == riskLocationLabel
+                    ? Icons.location_on_outlined
+                    : Icons.home_outlined,
+                a.label,
+                a.address,
+              ),
             row(Icons.confirmation_number_outlined, 'Claim number',
                 job.claimNumber),
             row(Icons.business_outlined, 'Branch', job.branch),
+          ]),
+          section('Weather when the job was created', [
+            if (job.weatherAt == null)
+              row(Icons.cloud_outlined, 'Outdoor conditions', 'Not recorded')
+            else ...[
+              row(Icons.thermostat, 'Outdoor temperature',
+                  job.weatherTempC == null ? null : formatTemp(job.weatherTempC!)),
+              row(Icons.water_drop_outlined, 'Relative humidity',
+                  job.weatherHumidity == null
+                      ? null
+                      : '${job.weatherHumidity!.round()}%'),
+              row(Icons.dew_point, 'Dew point',
+                  job.weatherDewPointC == null
+                      ? null
+                      : formatTemp(job.weatherDewPointC!)),
+              row(Icons.schedule, 'Conditions at',
+                  DateFormat('MMM d, y • h:mm a').format(job.weatherAt!)),
+              row(Icons.place_outlined, 'Area', job.weatherPlace),
+              row(Icons.info_outline, 'Source', 'MET Norway (CC BY 4.0)'),
+            ],
           ]),
           section('Client & insurance', [
             row(Icons.person_outline, 'Client', job.clientName),

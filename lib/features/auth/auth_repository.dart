@@ -40,6 +40,10 @@ abstract class AuthRepository {
   Future<AppUser?> restoreSession();
 
   Future<void> signOut();
+
+  /// Changes the signed-in person's own password. Throws [AuthException] if the
+  /// current password is wrong or the server refuses the new one.
+  Future<void> changePassword({required String current, required String next});
 }
 
 /// TEMPORARY development accounts so you can test roles with no backend.
@@ -109,4 +113,12 @@ class DevAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    throw const AuthException("Dev accounts can't change their password.");
+  }
 }

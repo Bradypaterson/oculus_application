@@ -150,12 +150,24 @@ class UserAdminRepository {
     return _account(d);
   }
 
-  Future<NewAccount> resetPassword(String userId, String displayName) async {
-    final d = await _call({'action': 'reset_password', 'user_id': userId});
+  /// Sets [password], or lets the server make a temporary one when it is null.
+  Future<NewAccount> resetPassword(
+    String userId,
+    String displayName, {
+    String? password,
+  }) async {
+    final d = await _call({
+      'action': 'reset_password',
+      'user_id': userId,
+      if (password != null) 'password': password,
+    });
+    // An older server function ignores the typed password and makes its own.
+    // What it returns is always the one that works, so show that.
     return NewAccount(
       username: d['username'] as String,
       password: d['password'] as String,
       displayName: displayName,
+      generated: d['password'] != password,
     );
   }
 

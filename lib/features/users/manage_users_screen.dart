@@ -106,12 +106,17 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
     final repo = ref.read(userAdminRepositoryProvider);
     try {
       if (action == 'reset') {
-        final ok = await _confirm(
-          'Reset password for ${m.displayName}?',
-          'A new temporary password is created. The old one stops working.',
+        // null = cancelled, '' = make a temporary one.
+        final typed = await showDialog<String>(
+          context: context,
+          builder: (_) => _ResetPasswordDialog(name: m.displayName),
         );
-        if (!ok || !mounted) return;
-        final c = await repo.resetPassword(m.id, m.displayName);
+        if (typed == null || !mounted) return;
+        final c = await repo.resetPassword(
+          m.id,
+          m.displayName,
+          password: typed.isEmpty ? null : typed,
+        );
         if (!mounted) return;
         await showCredentialsDialog(
           context,
@@ -119,6 +124,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
           name: c.displayName,
           username: c.username,
           password: c.password,
+          generated: c.generated,
         );
       } else {
         final ok = await _confirm(
@@ -250,6 +256,76 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
               icon: const Icon(Icons.person_add),
               label: const Text('Add person'),
             ),
+    );
+  }
+}
+
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  final _password = TextEditingController();
+  bool _hide = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final v = _password.text;
+    if (v.isNotEmpty && v.length < 8) {
+      setState(() => _error = 'At least 8 characters');
+      return;
+    }
+    Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Reset password for ${widget.name}?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('The old password stops working.'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _password,
+            obscureText: _hide,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'New password (optional)',
+              helperText: 'Leave blank to make a temporary one',
+              errorText: _error,
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: Icon(_hide
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined),
+                onPressed: () => setState(() => _hide = !_hide),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Reset')),
+      ],
     );
   }
 }

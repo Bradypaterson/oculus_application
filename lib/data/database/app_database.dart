@@ -5,7 +5,16 @@ import 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Jobs, Rooms, Photos, ChecklistItems, SyncQueue, JobAssignments])
+@DriftDatabase(tables: [
+  Jobs,
+  Rooms,
+  Photos,
+  ChecklistItems,
+  SyncQueue,
+  JobAssignments,
+  AffectedItems,
+  CustomerSelections,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'oculus'));
 
@@ -16,8 +25,9 @@ class AppDatabase extends _$AppDatabase {
   /// 5 = crew assignments (job_assignments table)
   /// 6 = photo room name
   /// 7 = room scan columns (areas, plan, usdz)
+  /// 8 = labeled addresses + weather on jobs, affected items, selections
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Removes every row from every table. Used when a different company signs
   /// in on this device. Children first, because of foreign keys.
@@ -25,6 +35,8 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await delete(checklistItems).go();
       await delete(photos).go();
+      await delete(affectedItems).go();
+      await delete(customerSelections).go();
       await delete(jobAssignments).go();
       await delete(rooms).go();
       await delete(jobs).go();
@@ -74,6 +86,17 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(rooms, rooms.wallAreaSqFt);
             await m.addColumn(rooms, rooms.perimeterFt);
             await m.addColumn(rooms, rooms.planJson);
+          }
+          if (from < 8) {
+            await m.addColumn(jobs, jobs.addressesJson);
+            await m.addColumn(jobs, jobs.weatherTempC);
+            await m.addColumn(jobs, jobs.weatherHumidity);
+            await m.addColumn(jobs, jobs.weatherDewPointC);
+            await m.addColumn(jobs, jobs.weatherAt);
+            await m.addColumn(jobs, jobs.weatherPlace);
+            await m.addColumn(photos, photos.itemId);
+            await m.createTable(affectedItems);
+            await m.createTable(customerSelections);
           }
         },
         beforeOpen: (details) async {

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import 'room_3d_view.dart';
 import 'room_geometry.dart';
 import 'room_plan_painter.dart';
 import 'room_repository.dart';
@@ -159,6 +160,35 @@ class RoomDetailScreen extends ConsumerWidget {
           else ...[
             Card(
               child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('3D model',
+                              style: theme.textTheme.titleMedium),
+                        ),
+                        IconButton(
+                          tooltip: 'Full screen',
+                          icon: const Icon(Icons.fullscreen),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  Room3DScreen(plan: plan, title: room.name),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 300, child: Room3DView(plan: plan)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
                 padding: const EdgeInsets.all(8),
                 child: AspectRatio(
                   aspectRatio: 1.35,
@@ -227,6 +257,10 @@ class RoomDetailScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (plan.openings.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _OpeningsCard(plan: plan),
+            ],
             if (room.cutHeightFt == null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -255,4 +289,76 @@ class _Legend extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.bodySmall),
         ],
       );
+}
+
+/// Every door, window and opening with its size and perimeter.
+class _OpeningsCard extends StatelessWidget {
+  const _OpeningsCard({required this.plan});
+
+  final RoomPlanModel plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const order = ['door', 'window', 'opening'];
+    final items = [...plan.openings]..sort((a, b) =>
+        order.indexOf(a.type).compareTo(order.indexOf(b.type)));
+    final counts = <String, int>{};
+    String lf(double v) => '${v.toStringAsFixed(1)} lin ft';
+
+    double perimeterOf(String type) => plan.openings
+        .where((o) => o.type == type)
+        .fold(0.0, (sum, o) => sum + o.perimeterFt);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Doors and windows', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            for (final o in items) ...[
+              Builder(builder: (_) {
+                final n = counts.update(o.type, (v) => v + 1, ifAbsent: () => 1);
+                final name = switch (o.type) {
+                  'door' => 'Door $n',
+                  'window' => 'Window $n',
+                  _ => 'Opening $n',
+                };
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        'Width ${formatFeetInches(o.widthFt)}   '
+                        'Height ${formatFeetInches(o.heightFt)}'
+                        '${o.type == 'window' ? '   Sill ${formatFeetInches(o.sillFt)}' : ''}',
+                      ),
+                      Text(
+                        'Perimeter ${lf(o.perimeterFt)}'
+                        '${o.type == 'window' ? '' : '   Casing ${lf(o.trimFt)}'}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              const Divider(height: 1),
+            ],
+            const SizedBox(height: 8),
+            if (perimeterOf('door') > 0)
+              Text('All doors, perimeter: ${lf(perimeterOf('door'))}'),
+            if (perimeterOf('window') > 0)
+              Text('All windows, perimeter: ${lf(perimeterOf('window'))}'),
+            if (perimeterOf('opening') > 0)
+              Text('All openings, perimeter: ${lf(perimeterOf('opening'))}'),
+          ],
+        ),
+      ),
+    );
+  }
 }

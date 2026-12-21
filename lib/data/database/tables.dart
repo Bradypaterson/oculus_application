@@ -45,6 +45,16 @@ class Jobs extends Table with SyncColumns {
       boolean().withDefault(const Constant(false))();
   // Free-text notes about the job (added in schema v4).
   TextColumn get notes => text().nullable()();
+  // Every labeled address as JSON (added in schema v8). propertyAddress always
+  // holds the main one (the risk location). See features/jobs/job_address.dart.
+  TextColumn get addressesJson => text().nullable()();
+  // Outdoor weather when the job was created (added in schema v8). Written
+  // once and never updated.
+  RealColumn get weatherTempC => real().nullable()();
+  RealColumn get weatherHumidity => real().nullable()();
+  RealColumn get weatherDewPointC => real().nullable()();
+  DateTimeColumn get weatherAt => dateTime().nullable()();
+  TextColumn get weatherPlace => text().nullable()();
 }
 
 class Rooms extends Table with SyncColumns {
@@ -96,6 +106,39 @@ class Photos extends Table with SyncColumns {
   TextColumn get takenBy => text().nullable()();
   // Optional room label, e.g. "Kitchen" (added in schema v6).
   TextColumn get roomName => text().nullable()();
+  // Set when the photo belongs to an affected item (added in schema v8).
+  TextColumn get itemId => text().nullable()();
+}
+
+/// Damaged or non-salvageable contents on a job (added in schema v8).
+/// Their pictures are rows in Photos with itemId set.
+class AffectedItems extends Table with SyncColumns {
+  TextColumn get jobId => text().references(Jobs, #id)();
+  TextColumn get name => text()();
+  // furniture, electronics, ... (see features/items/affected_item_repository.dart)
+  TextColumn get category => text()();
+  // damaged | non_salvageable
+  TextColumn get condition => text()();
+  IntColumn get quantity => integer().withDefault(const Constant(1))();
+  TextColumn get roomName => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  TextColumn get recordedBy => text().nullable()();
+}
+
+/// Materials the customer picked: flooring, tile, paint... (schema v8).
+class CustomerSelections extends Table with SyncColumns {
+  TextColumn get jobId => text().references(Jobs, #id)();
+  // flooring, tile, baseboard, paint, ...
+  TextColumn get kind => text()();
+  TextColumn get roomName => text().nullable()();
+  TextColumn get product => text().nullable()();
+  TextColumn get brand => text().nullable()();
+  TextColumn get colorName => text().nullable()();
+  TextColumn get colorCode => text().nullable()();
+  TextColumn get finish => text().nullable()();
+  TextColumn get quantity => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  TextColumn get recordedBy => text().nullable()();
 }
 
 class ChecklistItems extends Table with SyncColumns {
