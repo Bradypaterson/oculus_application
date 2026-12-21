@@ -25,6 +25,7 @@ class PlanOpening {
     required this.b,
     required this.widthFt,
     required this.heightFt,
+    this.sillFt = 0,
   });
 
   /// door | window | opening
@@ -34,12 +35,23 @@ class PlanOpening {
   final double widthFt;
   final double heightFt;
 
+  /// Height of the bottom edge above the floor (windows sit above 0).
+  final double sillFt;
+
+  /// All four sides of the opening.
+  double get perimeterFt => 2 * (widthFt + heightFt);
+
+  /// Casing length: doors and open doorways have no bottom edge.
+  double get trimFt =>
+      type == 'window' ? perimeterFt : 2 * heightFt + widthFt;
+
   Map<String, dynamic> toJson() => {
         't': type,
         'a': [a.x, a.y],
         'b': [b.x, b.y],
         'w': widthFt,
         'h': heightFt,
+        's': sillFt,
       };
 
   factory PlanOpening.fromJson(Map<String, dynamic> m) {
@@ -54,6 +66,7 @@ class PlanOpening {
       b: p(m['b']),
       widthFt: (m['w'] as num).toDouble(),
       heightFt: (m['h'] as num).toDouble(),
+      sillFt: (m['s'] as num?)?.toDouble() ?? (m['t'] == 'window' ? 3.0 : 0.0),
     );
   }
 }
@@ -265,11 +278,12 @@ List<double> _flatten(Object? v) {
 }
 
 class _Surface {
-  _Surface(this.center, this.axis, this.width, this.height);
+  _Surface(this.center, this.axis, this.width, this.height, this.cy);
   final Pt center;
   final Pt axis; // unit direction along the surface, in the floor plane
   final double width; // metres
   final double height; // metres
+  final double cy; // centre height above the scan origin, metres
 }
 
 _Surface? _surface(Object? raw) {
@@ -285,7 +299,7 @@ _Surface? _surface(Object? raw) {
   if (len < 1e-6) return null;
   ax /= len;
   az /= len;
-  return _Surface(Pt(t[12], t[14]), Pt(ax, az), dims[0], dims[1]);
+  return _Surface(Pt(t[12], t[14]), Pt(ax, az), dims[0], dims[1], t[13]);
 }
 
 List<_Surface> _surfaces(Map root, String key) {
@@ -331,6 +345,7 @@ RoomPlanModel? roomPlanFromScanJson(String jsonText) {
     pts = _boundingBox(all, segs);
   }
 
+  final floorY = walls.map((w) => w.cy - w.height / 2).reduce(math.min);
   final heights = walls.map((w) => w.height).toList();
   final heightFt = heights.reduce((a, b) => a + b) / heights.length * _mToFt;
 
@@ -350,6 +365,7 @@ RoomPlanModel? roomPlanFromScanJson(String jsonText) {
         b: toFt(b),
         widthFt: s.width * _mToFt,
         heightFt: s.height * _mToFt,
+        sillFt: math.max(0.0, (s.cy - s.height / 2 - floorY) * _mToFt),
       ));
     }
   }

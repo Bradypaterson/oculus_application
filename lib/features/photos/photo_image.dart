@@ -65,7 +65,7 @@ class _PhotoImageState extends ConsumerState<PhotoImage> {
           File(path),
           fit: widget.fit,
           cacheWidth: widget.cacheWidth,
-          errorBuilder: (_, __, ___) => Container(
+          errorBuilder: (_, _, _) => Container(
             color: bg,
             child: const Icon(Icons.broken_image_outlined),
           ),

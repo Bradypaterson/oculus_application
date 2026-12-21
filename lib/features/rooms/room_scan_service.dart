@@ -25,13 +25,22 @@ class RoomScanService {
 
   /// Opens Apple's scanner. Completes when the person finishes the scan, or
   /// with null if nothing came back within 20 minutes.
-  Future<RoomScanResult?> scan() async {
+  /// [onStatus] reports each step so a stuck scan can be diagnosed on screen.
+  Future<RoomScanResult?> scan({void Function(String)? onStatus}) async {
     final done = Completer<RoomScanResult?>();
+    void say(String t) => onStatus?.call(t);
+
+    say('Checking support...');
+    final ok = await isSupported();
+    say('Supported: $ok');
+    if (!ok) throw StateError('This device does not report RoomPlan support');
 
     _plan.onRoomCaptureFinished(() async {
+      say('Scan finished, reading files...');
       try {
         final Object? json = await _plan.getJsonFilePath();
         final Object? usdz = await _plan.getUsdzFilePath();
+        say('JSON: $json');
         if (!done.isCompleted) {
           done.complete(RoomScanResult(
             jsonPath: json?.toString(),
@@ -43,7 +52,15 @@ class RoomScanService {
       }
     });
 
-    await _plan.startScan();
+    say('Opening scanner...');
+    try {
+      await _plan
+          .startScan(enableMultiRoom: false)
+          .timeout(const Duration(seconds: 15));
+      say('startScan returned. Waiting for the scan to finish...');
+    } on TimeoutException {
+      say('startScan did not return after 15 seconds (still waiting).');
+    }
     return done.future.timeout(
       const Duration(minutes: 20),
       onTimeout: () => null,

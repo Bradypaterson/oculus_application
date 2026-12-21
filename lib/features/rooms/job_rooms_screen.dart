@@ -28,6 +28,7 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
   late final Future<bool> _supported = _scanner.isSupported();
   bool _scanning = false;
   bool _cancelled = false;
+  String _status = '';
 
   void _snack(String text) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(text)));
@@ -73,9 +74,14 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
     setState(() {
       _scanning = true;
       _cancelled = false;
+      _status = '';
     });
     try {
-      final result = await _scanner.scan();
+      final result = await _scanner.scan(
+        onStatus: (t) {
+          if (mounted) setState(() => _status += '$t\n');
+        },
+      );
       if (!mounted || _cancelled) return;
       if (result == null || result.jsonPath == null) {
         _snack('The scan did not finish. Nothing was saved.');
@@ -104,7 +110,9 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
         MaterialPageRoute(builder: (_) => RoomDetailScreen(roomId: id)),
       );
     } catch (e) {
-      if (mounted && !_cancelled) _snack('Scan failed: $e');
+      if (mounted && !_cancelled) {
+        _snack('Scan failed: $e');
+      }
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -179,6 +187,13 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
                   const CircularProgressIndicator(),
                   const SizedBox(height: 16),
                   const Text('Scanning...'),
+                  if (_status.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: SelectableText(_status,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ),
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () => setState(() {

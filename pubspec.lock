@@ -390,10 +390,9 @@ packages:
   flutter_roomplan:
     dependency: "direct main"
     description:
-      name: flutter_roomplan
-      sha256: "83564325f5dafb966dab7c6f803eb7643688e17b9f83e7b96a872d59bb1cefd1"
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/flutter_roomplan"
+      relative: true
+    source: path
     version: "1.0.7"
   flutter_secure_storage:
     dependency: "direct main"
