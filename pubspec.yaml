@@ -49,6 +49,7 @@ dependencies:
   flutter_roomplan: ^1.0.7
   pdf: ^3.14.0
   printing: ^6.0.0
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:
