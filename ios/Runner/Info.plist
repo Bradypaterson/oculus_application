@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Oculus uses the camera to take photos on site.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Oculus uses your location to show today's weather where you are.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Oculus lets you choose and upload photos for a job.</string>
 	<key>UIApplicationSceneManifest</key>
