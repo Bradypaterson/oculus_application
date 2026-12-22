@@ -2,10 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import '../../core/units.dart';
+import '../auth/auth_controller.dart';
+import '../settings/preferences.dart';
 import 'room_3d_view.dart';
 import 'room_geometry.dart';
+import 'room_notes_card.dart';
 import 'room_plan_painter.dart';
 import 'room_repository.dart';
+import 'voice_note_bar.dart';
+import 'voice_note_recorder.dart';
 
 /// One room: its 2D plan and material quantities.
 class RoomDetailScreen extends ConsumerWidget {
@@ -14,10 +20,11 @@ class RoomDetailScreen extends ConsumerWidget {
   final String roomId;
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Room room) async {
+    final units = ref.read(unitsProvider);
     final name = TextEditingController(text: room.name);
-    final cut = TextEditingController(
-      text: room.cutHeightFt == null ? '' : room.cutHeightFt.toString(),
-    );
+    final cutBefore =
+        room.cutHeightFt == null ? '' : units.lengthInput(room.cutHeightFt!);
+    final cut = TextEditingController(text: cutBefore);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -38,10 +45,11 @@ class RoomDetailScreen extends ConsumerWidget {
               controller: cut,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Flood cut height in feet (optional)',
-                hintText: '2 or 4',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText:
+                    'Flood cut height in ${units.lengthName} (optional)',
+                hintText: units.metric ? '0.6 or 1.2' : '2 or 4',
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -59,7 +67,10 @@ class RoomDetailScreen extends ConsumerWidget {
       ),
     );
     final newName = name.text.trim();
-    final newCut = double.tryParse(cut.text.trim());
+    // Left alone: keep the exact value instead of the rounded one shown.
+    final newCut = cut.text == cutBefore
+        ? room.cutHeightFt
+        : units.parseLength(cut.text);
     name.dispose();
     cut.dispose();
     if (ok != true) return;
@@ -97,6 +108,8 @@ class RoomDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final room = ref.watch(roomProvider(roomId)).value;
     final theme = Theme.of(context);
+    final canManage =
+        ref.watch(authControllerProvider).user?.role.canManageJobs ?? false;
 
     if (room == null) {
       return Scaffold(
@@ -124,28 +137,36 @@ class RoomDetailScreen extends ConsumerWidget {
             ],
           ),
         );
-    String sf(double v) => '${v.toStringAsFixed(1)} sq ft';
-    String lf(double v) => '${v.toStringAsFixed(1)} lin ft';
+    final units = ref.watch(unitsProvider);
+    String sf(double v) => units.area(v);
+    String lf(double v) => units.run(v);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(room.name),
         actions: [
-          IconButton(
-            tooltip: 'Edit',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => _edit(context, ref, room),
-          ),
-          IconButton(
-            tooltip: 'Delete',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _delete(context, ref, room),
-          ),
+          if (canManage) ...[
+            IconButton(
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _edit(context, ref, room),
+            ),
+            IconButton(
+              tooltip: 'Delete',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(context, ref, room),
+            ),
+          ],
         ],
       ),
+      bottomNavigationBar:
+          canManage && VoiceNoteRecorder.isSupported
+              ? VoiceNoteBar(room: room)
+              : null,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          RoomNotesCard(room: room, canEdit: canManage),
           if (plan == null)
             const Card(
               child: Padding(
@@ -175,13 +196,17 @@ class RoomDetailScreen extends ConsumerWidget {
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
-                                  Room3DScreen(plan: plan, title: room.name),
+                                  Room3DScreen(
+                                plan: plan,
+                                title: room.name,
+                                units: units,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: 300, child: Room3DView(plan: plan)),
+                    SizedBox(height: 300, child: Room3DView(plan: plan, units: units)),
                   ],
                 ),
               ),
@@ -197,6 +222,7 @@ class RoomDetailScreen extends ConsumerWidget {
                       plan,
                       lineColor: theme.colorScheme.onSurface,
                       textColor: theme.colorScheme.onSurfaceVariant,
+                      units: units,
                     ),
                   ),
                 ),
@@ -232,10 +258,10 @@ class RoomDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 4),
                     row(
                       'Size',
-                      '${formatFeetInches(plan.extents.length)} x '
-                          '${formatFeetInches(plan.extents.width)}',
+                      '${units.length(plan.extents.length)} x '
+                          '${units.length(plan.extents.width)}',
                     ),
-                    row('Ceiling height', formatFeetInches(plan.heightFt)),
+                    row('Ceiling height', units.length(plan.heightFt)),
                     const Divider(),
                     row('Floor', sf(q!.floorSf)),
                     row('Ceiling', sf(q.ceilingSf)),
@@ -265,9 +291,8 @@ class RoomDetailScreen extends ConsumerWidget {
                     if (q.floodCutLf > 0) ...[
                       const Divider(),
                       row(
-                        'Flood cut at ${formatFeetInches(room.cutHeightFt ?? 0)}',
-                        '${q.floodCutLf.toStringAsFixed(1)} lin ft, '
-                            '${q.floodCutSf.toStringAsFixed(1)} sq ft',
+                        'Flood cut at ${units.length(room.cutHeightFt ?? 0)}',
+                        '${lf(q.floodCutLf)}, ${sf(q.floodCutSf)}',
                       ),
                     ],
                   ],
@@ -276,9 +301,9 @@ class RoomDetailScreen extends ConsumerWidget {
             ),
             if (plan.openings.isNotEmpty) ...[
               const SizedBox(height: 12),
-              _OpeningsCard(plan: plan),
+              _OpeningsCard(plan: plan, units: units),
             ],
-            if (room.cutHeightFt == null)
+            if (canManage && room.cutHeightFt == null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
@@ -310,14 +335,15 @@ class _Legend extends StatelessWidget {
 
 /// Every door, window and opening with its size and perimeter.
 class _OpeningsCard extends StatelessWidget {
-  const _OpeningsCard({required this.plan});
+  const _OpeningsCard({required this.plan, required this.units});
 
   final RoomPlanModel plan;
+  final Units units;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    String lf(double v) => '${v.toStringAsFixed(1)} lin ft';
+    String lf(double v) => units.run(v);
 
     double perimeterOf(String type) => plan.openings
         .where((o) => o.type == type)
@@ -340,9 +366,9 @@ class _OpeningsCard extends StatelessWidget {
                     Text(name,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text(
-                      'Width ${formatFeetInches(o.widthFt)}   '
-                      'Height ${formatFeetInches(o.heightFt)}'
-                      '${o.type == 'window' ? '   Sill ${formatFeetInches(o.sillFt)}' : ''}',
+                      'Width ${units.length(o.widthFt)}   '
+                      'Height ${units.length(o.heightFt)}'
+                      '${o.type == 'window' ? '   Sill ${units.length(o.sillFt)}' : ''}',
                     ),
                     Text(
                       'Perimeter ${lf(o.perimeterFt)}   '

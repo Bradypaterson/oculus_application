@@ -305,6 +305,39 @@ class $JobsTable extends Jobs with TableInfo<$JobsTable, Job> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _consentNameMeta = const VerificationMeta(
+    'consentName',
+  );
+  @override
+  late final GeneratedColumn<String> consentName = GeneratedColumn<String>(
+    'consent_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _consentByMeta = const VerificationMeta(
+    'consentBy',
+  );
+  @override
+  late final GeneratedColumn<String> consentBy = GeneratedColumn<String>(
+    'consent_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _consentAtMeta = const VerificationMeta(
+    'consentAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> consentAt = GeneratedColumn<DateTime>(
+    'consent_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -334,6 +367,9 @@ class $JobsTable extends Jobs with TableInfo<$JobsTable, Job> {
     weatherDewPointC,
     weatherAt,
     weatherPlace,
+    consentName,
+    consentBy,
+    consentAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -553,6 +589,27 @@ class $JobsTable extends Jobs with TableInfo<$JobsTable, Job> {
         ),
       );
     }
+    if (data.containsKey('consent_name')) {
+      context.handle(
+        _consentNameMeta,
+        consentName.isAcceptableOrUnknown(
+          data['consent_name']!,
+          _consentNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('consent_by')) {
+      context.handle(
+        _consentByMeta,
+        consentBy.isAcceptableOrUnknown(data['consent_by']!, _consentByMeta),
+      );
+    }
+    if (data.containsKey('consent_at')) {
+      context.handle(
+        _consentAtMeta,
+        consentAt.isAcceptableOrUnknown(data['consent_at']!, _consentAtMeta),
+      );
+    }
     return context;
   }
 
@@ -670,6 +727,18 @@ class $JobsTable extends Jobs with TableInfo<$JobsTable, Job> {
         DriftSqlType.string,
         data['${effectivePrefix}weather_place'],
       ),
+      consentName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}consent_name'],
+      ),
+      consentBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}consent_by'],
+      ),
+      consentAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}consent_at'],
+      ),
     );
   }
 
@@ -707,6 +776,9 @@ class Job extends DataClass implements Insertable<Job> {
   final double? weatherDewPointC;
   final DateTime? weatherAt;
   final String? weatherPlace;
+  final String? consentName;
+  final String? consentBy;
+  final DateTime? consentAt;
   const Job({
     required this.id,
     required this.createdAt,
@@ -735,6 +807,9 @@ class Job extends DataClass implements Insertable<Job> {
     this.weatherDewPointC,
     this.weatherAt,
     this.weatherPlace,
+    this.consentName,
+    this.consentBy,
+    this.consentAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -797,6 +872,15 @@ class Job extends DataClass implements Insertable<Job> {
     }
     if (!nullToAbsent || weatherPlace != null) {
       map['weather_place'] = Variable<String>(weatherPlace);
+    }
+    if (!nullToAbsent || consentName != null) {
+      map['consent_name'] = Variable<String>(consentName);
+    }
+    if (!nullToAbsent || consentBy != null) {
+      map['consent_by'] = Variable<String>(consentBy);
+    }
+    if (!nullToAbsent || consentAt != null) {
+      map['consent_at'] = Variable<DateTime>(consentAt);
     }
     return map;
   }
@@ -862,6 +946,15 @@ class Job extends DataClass implements Insertable<Job> {
       weatherPlace: weatherPlace == null && nullToAbsent
           ? const Value.absent()
           : Value(weatherPlace),
+      consentName: consentName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(consentName),
+      consentBy: consentBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(consentBy),
+      consentAt: consentAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(consentAt),
     );
   }
 
@@ -898,6 +991,9 @@ class Job extends DataClass implements Insertable<Job> {
       weatherDewPointC: serializer.fromJson<double?>(json['weatherDewPointC']),
       weatherAt: serializer.fromJson<DateTime?>(json['weatherAt']),
       weatherPlace: serializer.fromJson<String?>(json['weatherPlace']),
+      consentName: serializer.fromJson<String?>(json['consentName']),
+      consentBy: serializer.fromJson<String?>(json['consentBy']),
+      consentAt: serializer.fromJson<DateTime?>(json['consentAt']),
     );
   }
   @override
@@ -931,6 +1027,9 @@ class Job extends DataClass implements Insertable<Job> {
       'weatherDewPointC': serializer.toJson<double?>(weatherDewPointC),
       'weatherAt': serializer.toJson<DateTime?>(weatherAt),
       'weatherPlace': serializer.toJson<String?>(weatherPlace),
+      'consentName': serializer.toJson<String?>(consentName),
+      'consentBy': serializer.toJson<String?>(consentBy),
+      'consentAt': serializer.toJson<DateTime?>(consentAt),
     };
   }
 
@@ -962,6 +1061,9 @@ class Job extends DataClass implements Insertable<Job> {
     Value<double?> weatherDewPointC = const Value.absent(),
     Value<DateTime?> weatherAt = const Value.absent(),
     Value<String?> weatherPlace = const Value.absent(),
+    Value<String?> consentName = const Value.absent(),
+    Value<String?> consentBy = const Value.absent(),
+    Value<DateTime?> consentAt = const Value.absent(),
   }) => Job(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -998,6 +1100,9 @@ class Job extends DataClass implements Insertable<Job> {
         : this.weatherDewPointC,
     weatherAt: weatherAt.present ? weatherAt.value : this.weatherAt,
     weatherPlace: weatherPlace.present ? weatherPlace.value : this.weatherPlace,
+    consentName: consentName.present ? consentName.value : this.consentName,
+    consentBy: consentBy.present ? consentBy.value : this.consentBy,
+    consentAt: consentAt.present ? consentAt.value : this.consentAt,
   );
   Job copyWithCompanion(JobsCompanion data) {
     return Job(
@@ -1058,6 +1163,11 @@ class Job extends DataClass implements Insertable<Job> {
       weatherPlace: data.weatherPlace.present
           ? data.weatherPlace.value
           : this.weatherPlace,
+      consentName: data.consentName.present
+          ? data.consentName.value
+          : this.consentName,
+      consentBy: data.consentBy.present ? data.consentBy.value : this.consentBy,
+      consentAt: data.consentAt.present ? data.consentAt.value : this.consentAt,
     );
   }
 
@@ -1090,7 +1200,10 @@ class Job extends DataClass implements Insertable<Job> {
           ..write('weatherHumidity: $weatherHumidity, ')
           ..write('weatherDewPointC: $weatherDewPointC, ')
           ..write('weatherAt: $weatherAt, ')
-          ..write('weatherPlace: $weatherPlace')
+          ..write('weatherPlace: $weatherPlace, ')
+          ..write('consentName: $consentName, ')
+          ..write('consentBy: $consentBy, ')
+          ..write('consentAt: $consentAt')
           ..write(')'))
         .toString();
   }
@@ -1124,6 +1237,9 @@ class Job extends DataClass implements Insertable<Job> {
     weatherDewPointC,
     weatherAt,
     weatherPlace,
+    consentName,
+    consentBy,
+    consentAt,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1155,7 +1271,10 @@ class Job extends DataClass implements Insertable<Job> {
           other.weatherHumidity == this.weatherHumidity &&
           other.weatherDewPointC == this.weatherDewPointC &&
           other.weatherAt == this.weatherAt &&
-          other.weatherPlace == this.weatherPlace);
+          other.weatherPlace == this.weatherPlace &&
+          other.consentName == this.consentName &&
+          other.consentBy == this.consentBy &&
+          other.consentAt == this.consentAt);
 }
 
 class JobsCompanion extends UpdateCompanion<Job> {
@@ -1186,6 +1305,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
   final Value<double?> weatherDewPointC;
   final Value<DateTime?> weatherAt;
   final Value<String?> weatherPlace;
+  final Value<String?> consentName;
+  final Value<String?> consentBy;
+  final Value<DateTime?> consentAt;
   final Value<int> rowid;
   const JobsCompanion({
     this.id = const Value.absent(),
@@ -1215,6 +1337,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
     this.weatherDewPointC = const Value.absent(),
     this.weatherAt = const Value.absent(),
     this.weatherPlace = const Value.absent(),
+    this.consentName = const Value.absent(),
+    this.consentBy = const Value.absent(),
+    this.consentAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   JobsCompanion.insert({
@@ -1245,6 +1370,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
     this.weatherDewPointC = const Value.absent(),
     this.weatherAt = const Value.absent(),
     this.weatherPlace = const Value.absent(),
+    this.consentName = const Value.absent(),
+    this.consentBy = const Value.absent(),
+    this.consentAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        clientName = Value(clientName),
@@ -1278,6 +1406,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
     Expression<double>? weatherDewPointC,
     Expression<DateTime>? weatherAt,
     Expression<String>? weatherPlace,
+    Expression<String>? consentName,
+    Expression<String>? consentBy,
+    Expression<DateTime>? consentAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1308,6 +1439,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
       if (weatherDewPointC != null) 'weather_dew_point_c': weatherDewPointC,
       if (weatherAt != null) 'weather_at': weatherAt,
       if (weatherPlace != null) 'weather_place': weatherPlace,
+      if (consentName != null) 'consent_name': consentName,
+      if (consentBy != null) 'consent_by': consentBy,
+      if (consentAt != null) 'consent_at': consentAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1340,6 +1474,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
     Value<double?>? weatherDewPointC,
     Value<DateTime?>? weatherAt,
     Value<String?>? weatherPlace,
+    Value<String?>? consentName,
+    Value<String?>? consentBy,
+    Value<DateTime?>? consentAt,
     Value<int>? rowid,
   }) {
     return JobsCompanion(
@@ -1370,6 +1507,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
       weatherDewPointC: weatherDewPointC ?? this.weatherDewPointC,
       weatherAt: weatherAt ?? this.weatherAt,
       weatherPlace: weatherPlace ?? this.weatherPlace,
+      consentName: consentName ?? this.consentName,
+      consentBy: consentBy ?? this.consentBy,
+      consentAt: consentAt ?? this.consentAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1458,6 +1598,15 @@ class JobsCompanion extends UpdateCompanion<Job> {
     if (weatherPlace.present) {
       map['weather_place'] = Variable<String>(weatherPlace.value);
     }
+    if (consentName.present) {
+      map['consent_name'] = Variable<String>(consentName.value);
+    }
+    if (consentBy.present) {
+      map['consent_by'] = Variable<String>(consentBy.value);
+    }
+    if (consentAt.present) {
+      map['consent_at'] = Variable<DateTime>(consentAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1494,6 +1643,9 @@ class JobsCompanion extends UpdateCompanion<Job> {
           ..write('weatherDewPointC: $weatherDewPointC, ')
           ..write('weatherAt: $weatherAt, ')
           ..write('weatherPlace: $weatherPlace, ')
+          ..write('consentName: $consentName, ')
+          ..write('consentBy: $consentBy, ')
+          ..write('consentAt: $consentAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1729,6 +1881,15 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, Room> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1751,6 +1912,7 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, Room> {
     wallAreaSqFt,
     perimeterFt,
     planJson,
+    notes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1905,6 +2067,12 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, Room> {
         planJson.isAcceptableOrUnknown(data['plan_json']!, _planJsonMeta),
       );
     }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
     return context;
   }
 
@@ -1994,6 +2162,10 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, Room> {
         DriftSqlType.string,
         data['${effectivePrefix}plan_json'],
       ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
     );
   }
 
@@ -2024,6 +2196,7 @@ class Room extends DataClass implements Insertable<Room> {
   final double? wallAreaSqFt;
   final double? perimeterFt;
   final String? planJson;
+  final String? notes;
   const Room({
     required this.id,
     required this.createdAt,
@@ -2045,6 +2218,7 @@ class Room extends DataClass implements Insertable<Room> {
     this.wallAreaSqFt,
     this.perimeterFt,
     this.planJson,
+    this.notes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2088,6 +2262,9 @@ class Room extends DataClass implements Insertable<Room> {
     }
     if (!nullToAbsent || planJson != null) {
       map['plan_json'] = Variable<String>(planJson);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
     }
     return map;
   }
@@ -2134,6 +2311,9 @@ class Room extends DataClass implements Insertable<Room> {
       planJson: planJson == null && nullToAbsent
           ? const Value.absent()
           : Value(planJson),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
     );
   }
 
@@ -2163,6 +2343,7 @@ class Room extends DataClass implements Insertable<Room> {
       wallAreaSqFt: serializer.fromJson<double?>(json['wallAreaSqFt']),
       perimeterFt: serializer.fromJson<double?>(json['perimeterFt']),
       planJson: serializer.fromJson<String?>(json['planJson']),
+      notes: serializer.fromJson<String?>(json['notes']),
     );
   }
   @override
@@ -2189,6 +2370,7 @@ class Room extends DataClass implements Insertable<Room> {
       'wallAreaSqFt': serializer.toJson<double?>(wallAreaSqFt),
       'perimeterFt': serializer.toJson<double?>(perimeterFt),
       'planJson': serializer.toJson<String?>(planJson),
+      'notes': serializer.toJson<String?>(notes),
     };
   }
 
@@ -2213,6 +2395,7 @@ class Room extends DataClass implements Insertable<Room> {
     Value<double?> wallAreaSqFt = const Value.absent(),
     Value<double?> perimeterFt = const Value.absent(),
     Value<String?> planJson = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
   }) => Room(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -2236,6 +2419,7 @@ class Room extends DataClass implements Insertable<Room> {
     wallAreaSqFt: wallAreaSqFt.present ? wallAreaSqFt.value : this.wallAreaSqFt,
     perimeterFt: perimeterFt.present ? perimeterFt.value : this.perimeterFt,
     planJson: planJson.present ? planJson.value : this.planJson,
+    notes: notes.present ? notes.value : this.notes,
   );
   Room copyWithCompanion(RoomsCompanion data) {
     return Room(
@@ -2275,6 +2459,7 @@ class Room extends DataClass implements Insertable<Room> {
           ? data.perimeterFt.value
           : this.perimeterFt,
       planJson: data.planJson.present ? data.planJson.value : this.planJson,
+      notes: data.notes.present ? data.notes.value : this.notes,
     );
   }
 
@@ -2300,13 +2485,14 @@ class Room extends DataClass implements Insertable<Room> {
           ..write('floorAreaSqFt: $floorAreaSqFt, ')
           ..write('wallAreaSqFt: $wallAreaSqFt, ')
           ..write('perimeterFt: $perimeterFt, ')
-          ..write('planJson: $planJson')
+          ..write('planJson: $planJson, ')
+          ..write('notes: $notes')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     createdAt,
     updatedAt,
@@ -2327,7 +2513,8 @@ class Room extends DataClass implements Insertable<Room> {
     wallAreaSqFt,
     perimeterFt,
     planJson,
-  );
+    notes,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2351,7 +2538,8 @@ class Room extends DataClass implements Insertable<Room> {
           other.floorAreaSqFt == this.floorAreaSqFt &&
           other.wallAreaSqFt == this.wallAreaSqFt &&
           other.perimeterFt == this.perimeterFt &&
-          other.planJson == this.planJson);
+          other.planJson == this.planJson &&
+          other.notes == this.notes);
 }
 
 class RoomsCompanion extends UpdateCompanion<Room> {
@@ -2375,6 +2563,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
   final Value<double?> wallAreaSqFt;
   final Value<double?> perimeterFt;
   final Value<String?> planJson;
+  final Value<String?> notes;
   final Value<int> rowid;
   const RoomsCompanion({
     this.id = const Value.absent(),
@@ -2397,6 +2586,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
     this.wallAreaSqFt = const Value.absent(),
     this.perimeterFt = const Value.absent(),
     this.planJson = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RoomsCompanion.insert({
@@ -2420,6 +2610,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
     this.wallAreaSqFt = const Value.absent(),
     this.perimeterFt = const Value.absent(),
     this.planJson = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        jobId = Value(jobId),
@@ -2445,6 +2636,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
     Expression<double>? wallAreaSqFt,
     Expression<double>? perimeterFt,
     Expression<String>? planJson,
+    Expression<String>? notes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2468,6 +2660,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
       if (wallAreaSqFt != null) 'wall_area_sq_ft': wallAreaSqFt,
       if (perimeterFt != null) 'perimeter_ft': perimeterFt,
       if (planJson != null) 'plan_json': planJson,
+      if (notes != null) 'notes': notes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2493,6 +2686,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
     Value<double?>? wallAreaSqFt,
     Value<double?>? perimeterFt,
     Value<String?>? planJson,
+    Value<String?>? notes,
     Value<int>? rowid,
   }) {
     return RoomsCompanion(
@@ -2516,6 +2710,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
       wallAreaSqFt: wallAreaSqFt ?? this.wallAreaSqFt,
       perimeterFt: perimeterFt ?? this.perimeterFt,
       planJson: planJson ?? this.planJson,
+      notes: notes ?? this.notes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2583,6 +2778,9 @@ class RoomsCompanion extends UpdateCompanion<Room> {
     if (planJson.present) {
       map['plan_json'] = Variable<String>(planJson.value);
     }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2612,6 +2810,7 @@ class RoomsCompanion extends UpdateCompanion<Room> {
           ..write('wallAreaSqFt: $wallAreaSqFt, ')
           ..write('perimeterFt: $perimeterFt, ')
           ..write('planJson: $planJson, ')
+          ..write('notes: $notes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7303,6 +7502,9 @@ typedef $$JobsTableCreateCompanionBuilder = JobsCompanion Function({
   Value<double?> weatherDewPointC,
   Value<DateTime?> weatherAt,
   Value<String?> weatherPlace,
+  Value<String?> consentName,
+  Value<String?> consentBy,
+  Value<DateTime?> consentAt,
   Value<int> rowid,
 });
 typedef $$JobsTableUpdateCompanionBuilder = JobsCompanion Function({
@@ -7333,6 +7535,9 @@ typedef $$JobsTableUpdateCompanionBuilder = JobsCompanion Function({
   Value<double?> weatherDewPointC,
   Value<DateTime?> weatherAt,
   Value<String?> weatherPlace,
+  Value<String?> consentName,
+  Value<String?> consentBy,
+  Value<DateTime?> consentAt,
   Value<int> rowid,
 });
 
@@ -7594,6 +7799,21 @@ class $$JobsTableFilterComposer extends Composer<_$AppDatabase, $JobsTable> {
 
   ColumnFilters<String> get weatherPlace => $composableBuilder(
     column: $table.weatherPlace,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get consentName => $composableBuilder(
+    column: $table.consentName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get consentBy => $composableBuilder(
+    column: $table.consentBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get consentAt => $composableBuilder(
+    column: $table.consentAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7890,6 +8110,21 @@ class $$JobsTableOrderingComposer extends Composer<_$AppDatabase, $JobsTable> {
     column: $table.weatherPlace,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get consentName => $composableBuilder(
+    column: $table.consentName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get consentBy => $composableBuilder(
+    column: $table.consentBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get consentAt => $composableBuilder(
+    column: $table.consentAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$JobsTableAnnotationComposer
@@ -8011,6 +8246,17 @@ class $$JobsTableAnnotationComposer
     column: $table.weatherPlace,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get consentName => $composableBuilder(
+    column: $table.consentName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get consentBy =>
+      $composableBuilder(column: $table.consentBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get consentAt =>
+      $composableBuilder(column: $table.consentAt, builder: (column) => column);
 
   Expression<T> roomsRefs<T extends Object>(
     Expression<T> Function($$RoomsTableAnnotationComposer a) f,
@@ -8226,6 +8472,9 @@ class $$JobsTableTableManager
                 Value<double?> weatherDewPointC = const Value.absent(),
                 Value<DateTime?> weatherAt = const Value.absent(),
                 Value<String?> weatherPlace = const Value.absent(),
+                Value<String?> consentName = const Value.absent(),
+                Value<String?> consentBy = const Value.absent(),
+                Value<DateTime?> consentAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => JobsCompanion(
                 id: id,
@@ -8255,6 +8504,9 @@ class $$JobsTableTableManager
                 weatherDewPointC: weatherDewPointC,
                 weatherAt: weatherAt,
                 weatherPlace: weatherPlace,
+                consentName: consentName,
+                consentBy: consentBy,
+                consentAt: consentAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8286,6 +8538,9 @@ class $$JobsTableTableManager
                 Value<double?> weatherDewPointC = const Value.absent(),
                 Value<DateTime?> weatherAt = const Value.absent(),
                 Value<String?> weatherPlace = const Value.absent(),
+                Value<String?> consentName = const Value.absent(),
+                Value<String?> consentBy = const Value.absent(),
+                Value<DateTime?> consentAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => JobsCompanion.insert(
                 id: id,
@@ -8315,6 +8570,9 @@ class $$JobsTableTableManager
                 weatherDewPointC: weatherDewPointC,
                 weatherAt: weatherAt,
                 weatherPlace: weatherPlace,
+                consentName: consentName,
+                consentBy: consentBy,
+                consentAt: consentAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -8505,6 +8763,7 @@ typedef $$RoomsTableCreateCompanionBuilder = RoomsCompanion Function({
   Value<double?> wallAreaSqFt,
   Value<double?> perimeterFt,
   Value<String?> planJson,
+  Value<String?> notes,
   Value<int> rowid,
 });
 typedef $$RoomsTableUpdateCompanionBuilder = RoomsCompanion Function({
@@ -8528,6 +8787,7 @@ typedef $$RoomsTableUpdateCompanionBuilder = RoomsCompanion Function({
   Value<double?> wallAreaSqFt,
   Value<double?> perimeterFt,
   Value<String?> planJson,
+  Value<String?> notes,
   Value<int> rowid,
 });
 
@@ -8672,6 +8932,11 @@ class $$RoomsTableFilterComposer extends Composer<_$AppDatabase, $RoomsTable> {
 
   ColumnFilters<String> get planJson => $composableBuilder(
     column: $table.planJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8828,6 +9093,11 @@ class $$RoomsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$JobsTableOrderingComposer get jobId {
     final $$JobsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8934,6 +9204,9 @@ class $$RoomsTableAnnotationComposer
   GeneratedColumn<String> get planJson =>
       $composableBuilder(column: $table.planJson, builder: (column) => column);
 
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
   $$JobsTableAnnotationComposer get jobId {
     final $$JobsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -9031,6 +9304,7 @@ class $$RoomsTableTableManager
                 Value<double?> wallAreaSqFt = const Value.absent(),
                 Value<double?> perimeterFt = const Value.absent(),
                 Value<String?> planJson = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RoomsCompanion(
                 id: id,
@@ -9053,6 +9327,7 @@ class $$RoomsTableTableManager
                 wallAreaSqFt: wallAreaSqFt,
                 perimeterFt: perimeterFt,
                 planJson: planJson,
+                notes: notes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9077,6 +9352,7 @@ class $$RoomsTableTableManager
                 Value<double?> wallAreaSqFt = const Value.absent(),
                 Value<double?> perimeterFt = const Value.absent(),
                 Value<String?> planJson = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RoomsCompanion.insert(
                 id: id,
@@ -9099,6 +9375,7 @@ class $$RoomsTableTableManager
                 wallAreaSqFt: wallAreaSqFt,
                 perimeterFt: perimeterFt,
                 planJson: planJson,
+                notes: notes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -16,7 +16,7 @@ final localDataGuardProvider = Provider<LocalDataGuard>(
 /// the key: raise it when synced tables gain columns, so every device downloads
 /// its rows once more and picks up the new columns.
 String syncCursorKey(String table, String companyId) =>
-    'sync_cursor_v8_${table}_$companyId';
+    'sync_cursor_v9_${table}_$companyId';
 
 /// The local database belongs to ONE company at a time.
 ///

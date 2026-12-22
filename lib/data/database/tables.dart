@@ -55,6 +55,11 @@ class Jobs extends Table with SyncColumns {
   RealColumn get weatherDewPointC => real().nullable()();
   DateTimeColumn get weatherAt => dateTime().nullable()();
   TextColumn get weatherPlace => text().nullable()();
+  // The homeowner agreed to photos, scans and voice notes (added in schema v9):
+  // who agreed, who recorded it, and when. All null = not recorded.
+  TextColumn get consentName => text().nullable()();
+  TextColumn get consentBy => text().nullable()();
+  DateTimeColumn get consentAt => dateTime().nullable()();
 }
 
 class Rooms extends Table with SyncColumns {
@@ -78,6 +83,8 @@ class Rooms extends Table with SyncColumns {
   RealColumn get perimeterFt => real().nullable()();
   // The 2D plan as JSON (see features/rooms/room_geometry.dart).
   TextColumn get planJson => text().nullable()();
+  // Spoken or typed notes about the room (added in schema v9).
+  TextColumn get notes => text().nullable()();
 }
 
 /// Which people are working a job. The name is stored too so it can be

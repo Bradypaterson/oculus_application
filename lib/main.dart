@@ -8,6 +8,7 @@ import 'core/backend_config.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/notifications/job_alerts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,10 @@ class Oculus extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
+    // Someone signed out: drop their reminders.
+    ref.listen(authControllerProvider.select((s) => s.user?.id), (before, now) {
+      if (before != null && now != before) ref.read(jobAlertsProvider).clear();
+    });
 
     final Widget home = switch (auth.status) {
       AuthStatus.checking =>

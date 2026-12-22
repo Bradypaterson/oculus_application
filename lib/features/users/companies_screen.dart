@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../auth/auth_controller.dart';
 import 'credentials_dialog.dart';
 import 'manage_users_screen.dart';
 import 'user_admin_repository.dart';
 
-/// Platform admin only: every company, and a way to add a new one.
+/// Platform admin only: every company, and ways to add or delete one.
 class CompaniesScreen extends ConsumerStatefulWidget {
   const CompaniesScreen({super.key});
 
@@ -45,8 +46,25 @@ class _CompaniesScreenState extends ConsumerState<CompaniesScreen> {
     );
   }
 
+  Future<void> _delete(Company company) async {
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DeleteCompanyDialog(company: company),
+    );
+    if (!mounted) return;
+    // Also after a failure, since some of it may be gone.
+    _reload();
+    if (deleted == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${company.name} deleted')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final myCompany = ref.watch(authControllerProvider).user?.companyId;
     return Scaffold(
       appBar: AppBar(title: const Text('Companies')),
       body: FutureBuilder<List<Company>>(
@@ -83,7 +101,22 @@ class _CompaniesScreenState extends ConsumerState<CompaniesScreen> {
               return ListTile(
                 leading: const Icon(Icons.business),
                 title: Text(c.name),
-                trailing: const Icon(Icons.chevron_right),
+                // Your own company can't be deleted.
+                trailing: c.id == myCompany
+                    ? null
+                    : PopupMenuButton<void>(
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            onTap: () => _delete(c),
+                            child: Text(
+                              'Delete company',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => ManageUsersScreen(
@@ -102,6 +135,109 @@ class _CompaniesScreenState extends ConsumerState<CompaniesScreen> {
         icon: const Icon(Icons.add_business),
         label: const Text('New company'),
       ),
+    );
+  }
+}
+
+/// Deleting needs the company's name typed in, so it can't happen by accident.
+class _DeleteCompanyDialog extends ConsumerStatefulWidget {
+  const _DeleteCompanyDialog({required this.company});
+
+  final Company company;
+
+  @override
+  ConsumerState<_DeleteCompanyDialog> createState() =>
+      _DeleteCompanyDialogState();
+}
+
+class _DeleteCompanyDialogState extends ConsumerState<_DeleteCompanyDialog> {
+  final _name = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(userAdminRepositoryProvider)
+          .deleteCompany(widget.company.id, _name.text.trim());
+      if (mounted) Navigator.pop(context, true);
+    } on UserAdminException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final matches = _name.text.trim() == widget.company.name.trim();
+    return AlertDialog(
+      title: Text('Delete ${widget.company.name}?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This permanently deletes every account, job, photo, room scan '
+              "and setting in this company. It can't be undone.",
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _name,
+              enabled: !_busy,
+              autocorrect: false,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Type the company name to confirm',
+                hintText: widget.company.name,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text('Deleting. This can take a minute.'),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '$_error\nYou can try again.',
+                  style: TextStyle(color: scheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: _busy || !matches ? null : _submit,
+          child: Text(_busy ? 'Deleting...' : 'Delete for good'),
+        ),
+      ],
     );
   }
 }

@@ -3,10 +3,13 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/units.dart';
 import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
+import '../consent/homeowner_consent.dart';
 import '../jobs/job_repository.dart';
 import '../photos/photo_repository.dart' show defaultRooms;
+import '../settings/preferences.dart';
 import 'room_detail_screen.dart';
 import 'room_geometry.dart';
 import 'room_pdf.dart';
@@ -65,6 +68,10 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
   }
 
   Future<void> _scan() async {
+    final job = ref.read(jobProvider(widget.jobId)).value;
+    if (job == null) return;
+    if (!await ensureHomeownerConsent(context, ref, job) || !mounted) return;
+
     final name = await showDialog<String>(
       context: context,
       builder: (_) => const _NameDialog(),
@@ -121,9 +128,10 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
   Future<String> _readFile(String path) => File(path).readAsString();
 
   Future<void> _manual() async {
+    final units = ref.read(unitsProvider);
     final r = await showDialog<_ManualRoom>(
       context: context,
-      builder: (_) => const _ManualDialog(),
+      builder: (_) => _ManualDialog(units: units),
     );
     if (r == null) return;
     final id = await ref.read(roomRepositoryProvider).addManual(
@@ -160,6 +168,10 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
     final rooms =
         ref.watch(jobRoomsProvider(widget.jobId)).value ?? const <Room>[];
     final theme = Theme.of(context);
+    final units = ref.watch(unitsProvider);
+    final role = ref.watch(authControllerProvider).user?.role;
+    final canManage = role?.canManageJobs ?? false;
+    final canAdd = role?.canAddRooms ?? false;
 
     var floor = 0.0, wall = 0.0;
     for (final r in rooms) {
@@ -171,7 +183,7 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
       appBar: AppBar(
         title: Text(job?.clientName ?? 'Rooms'),
         actions: [
-          if (job != null && rooms.isNotEmpty)
+          if (canManage && job != null && rooms.isNotEmpty)
             IconButton(
               tooltip: 'Export PDF',
               icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -206,12 +218,14 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
               ),
             )
           : rooms.isEmpty
-              ? const Center(
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
                     child: Text(
-                      'No rooms yet. Scan a room with LiDAR or type in its '
-                      'measurements.',
+                      canAdd
+                          ? 'No rooms yet. Scan a room with LiDAR or type in '
+                              'its measurements.'
+                          : 'No rooms yet.',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -227,8 +241,10 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
                             _stat(theme, '${rooms.length}', 'rooms'),
-                            _stat(theme, floor.toStringAsFixed(0), 'floor sq ft'),
-                            _stat(theme, wall.toStringAsFixed(0), 'wall sq ft'),
+                            _stat(theme, units.areaValue(floor).toStringAsFixed(0),
+                                'floor ${units.areaLabel}'),
+                            _stat(theme, units.areaValue(wall).toStringAsFixed(0),
+                                'wall ${units.areaLabel}'),
                           ],
                         ),
                       ),
@@ -242,8 +258,8 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
                         subtitle: Text(
                           r.floorAreaSqFt == null
                               ? 'No plan'
-                              : '${r.floorAreaSqFt!.toStringAsFixed(0)} sq ft'
-                                  '${r.lengthFt != null && r.widthFt != null ? ' • ${formatFeetInches(r.lengthFt!)} x ${formatFeetInches(r.widthFt!)}' : ''}',
+                              : '${units.area(r.floorAreaSqFt!, decimals: units.metric ? 1 : 0)}'
+                                  '${r.lengthFt != null && r.widthFt != null ? ' • ${units.length(r.lengthFt!)} x ${units.length(r.widthFt!)}' : ''}',
                         ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
@@ -254,7 +270,7 @@ class _JobRoomsScreenState extends ConsumerState<JobRoomsScreen> {
                       ),
                   ],
                 ),
-      floatingActionButton: _scanning
+      floatingActionButton: _scanning || !canAdd
           ? null
           : FloatingActionButton.extended(
               onPressed: _add,
@@ -348,7 +364,8 @@ class _ManualRoom {
 }
 
 class _ManualDialog extends StatefulWidget {
-  const _ManualDialog();
+  const _ManualDialog({required this.units});
+  final Units units;
 
   @override
   State<_ManualDialog> createState() => _ManualDialogState();
@@ -358,7 +375,8 @@ class _ManualDialogState extends State<_ManualDialog> {
   final _name = TextEditingController();
   final _length = TextEditingController();
   final _width = TextEditingController();
-  final _height = TextEditingController(text: '8');
+  late final _height =
+      TextEditingController(text: widget.units.metric ? '2.44' : '8');
   final _doors = TextEditingController(text: '1');
   final _windows = TextEditingController(text: '0');
   String? _error;
@@ -381,11 +399,12 @@ class _ManualDialogState extends State<_ManualDialog> {
       );
 
   void _save() {
-    final l = double.tryParse(_length.text.trim());
-    final w = double.tryParse(_width.text.trim());
-    final h = double.tryParse(_height.text.trim());
+    final l = widget.units.parseLength(_length.text);
+    final w = widget.units.parseLength(_width.text);
+    final h = widget.units.parseLength(_height.text);
     if (l == null || w == null || h == null || l <= 0 || w <= 0 || h <= 0) {
-      setState(() => _error = 'Enter length, width and height in feet.');
+      setState(() => _error = 'Enter length, width and height in '
+          '${widget.units.lengthName}.');
       return;
     }
     Navigator.pop(
@@ -418,11 +437,11 @@ class _ManualDialogState extends State<_ManualDialog> {
               ),
             ),
             const SizedBox(height: 10),
-            _field(_length, 'Length (ft)'),
+            _field(_length, 'Length (${widget.units.lengthLabel})'),
             const SizedBox(height: 10),
-            _field(_width, 'Width (ft)'),
+            _field(_width, 'Width (${widget.units.lengthLabel})'),
             const SizedBox(height: 10),
-            _field(_height, 'Ceiling height (ft)'),
+            _field(_height, 'Ceiling height (${widget.units.lengthLabel})'),
             const SizedBox(height: 10),
             Row(
               children: [

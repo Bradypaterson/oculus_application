@@ -77,8 +77,9 @@ class JobRepository {
     required String jobCategory,
     required String workType,
     required JobStatus status,
-    required DateTime startAt,
-    required DateTime endAt,
+    // Null keeps a job unscheduled.
+    required DateTime? startAt,
+    required DateTime? endAt,
     required List<TemplateItem> checklist,
     String? clientPhone,
     String? insuranceCarrier,
@@ -141,6 +142,33 @@ class JobRepository {
     await (_db.update(_db.jobs)..where((j) => j.id.equals(id))).write(
       JobsCompanion(
         status: Value(status.dbValue),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  }
+
+  /// Records that the homeowner agreed to photos, scans and voice notes.
+  Future<void> setConsent(
+    String id, {
+    required String agreedBy,
+    required String recordedBy,
+  }) =>
+      _writeConsent(id, agreedBy, recordedBy, DateTime.now());
+
+  Future<void> clearConsent(String id) => _writeConsent(id, null, null, null);
+
+  Future<void> _writeConsent(
+    String id,
+    String? agreedBy,
+    String? recordedBy,
+    DateTime? at,
+  ) async {
+    await (_db.update(_db.jobs)..where((j) => j.id.equals(id))).write(
+      JobsCompanion(
+        consentName: Value(agreedBy),
+        consentBy: Value(recordedBy),
+        consentAt: Value(at),
         updatedAt: Value(DateTime.now()),
         syncStatus: const Value('pending'),
       ),

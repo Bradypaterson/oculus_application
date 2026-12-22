@@ -113,6 +113,18 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
         if (saved != true || !mounted) return;
         _reload();
         _snack('${m.displayName} updated');
+      } else if (action == 'delete') {
+        final ok = await _confirm(
+          'Delete ${m.displayName} for good?',
+          "Their account, sign-in and profile photo are deleted. This can't be "
+              'undone. Jobs and photos they worked on stay.\n\n'
+              'To only stop them signing in, use Deactivate instead.',
+        );
+        if (!ok || !mounted) return;
+        await repo.deleteUser(m.id);
+        if (!mounted) return;
+        _reload();
+        _snack('${m.displayName} deleted');
       } else if (action == 'reset') {
         // null = cancelled, '' = make a temporary one.
         final typed = await showDialog<String>(
@@ -253,6 +265,15 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
                             value: 'toggle',
                             child: Text(m.active ? 'Deactivate' : 'Reactivate'),
                           ),
+                          if (_me.isPlatformAdmin && !m.isPlatformAdmin)
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(
+                                'Delete for good',
+                                style:
+                                    TextStyle(color: theme.colorScheme.error),
+                              ),
+                            ),
                         ],
                       )
                     : null,

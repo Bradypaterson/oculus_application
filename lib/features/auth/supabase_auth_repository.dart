@@ -86,13 +86,25 @@ class SupabaseAuthRepository implements AuthRepository {
       // Deactivated while signed in: end the session, don't use the cache.
       await signOut();
       return null;
+    } on sb.PostgrestException catch (e) {
+      // The server answered and there is no such account any more (PGRST116 is
+      // "no rows"), or the login was ended: don't use the cache for those.
+      if (e.code == 'PGRST116' || _client.auth.currentSession == null) {
+        await signOut();
+        return null;
+      }
+      return _cachedProfile(uid);
     } catch (_) {
       // Offline (e.g. a basement): use the profile saved at last sign-in.
-      final cached = await _storage.read(key: _kProfileCache);
-      if (cached == null) return null;
-      final row = jsonDecode(cached) as Map<String, dynamic>;
-      return row['id'] == uid ? _fromRow(row) : null;
+      return _cachedProfile(uid);
     }
+  }
+
+  Future<AppUser?> _cachedProfile(String uid) async {
+    final cached = await _storage.read(key: _kProfileCache);
+    if (cached == null) return null;
+    final row = jsonDecode(cached) as Map<String, dynamic>;
+    return row['id'] == uid ? _fromRow(row) : null;
   }
 
   @override

@@ -17,6 +17,7 @@ import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
 import '../jobs/jobs_screen.dart';
 import '../moisture/moisture_logs_screen.dart';
+import '../notifications/job_alerts.dart';
 import '../photos/photo_repository.dart';
 import '../photos/photos_hub_screen.dart';
 import '../photos/quick_capture.dart';
@@ -75,6 +76,26 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _query = '';
+  late final JobAlerts _alerts;
+
+  @override
+  void initState() {
+    super.initState();
+    _alerts = ref.read(jobAlertsProvider);
+    // Tapping a job notification opens that job.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _alerts.attach((jobId) {
+        if (mounted) _open(JobDetailScreen(jobId: jobId));
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _alerts.detach();
+    super.dispose();
+  }
 
   void _open(Widget screen) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -158,12 +179,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onTap: () =>
                     Navigator.pop(ctx, () => _open(const ProfileScreen())),
               ),
+              ListTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Settings'),
+                onTap: () =>
+                    Navigator.pop(ctx, () => _open(const SettingsScreen())),
+              ),
               for (final a in _adminItems(user))
-                ListTile(
-                  leading: Icon(a.icon),
-                  title: Text(a.title),
-                  onTap: () => Navigator.pop(ctx, () => _open(a.screen)),
-                ),
+                if (a.screen is! SettingsScreen)
+                  ListTile(
+                    leading: Icon(a.icon),
+                    title: Text(a.title),
+                    onTap: () => Navigator.pop(ctx, () => _open(a.screen)),
+                  ),
               if (backendConfigured)
                 ListTile(
                   leading: const Icon(Icons.sync),
@@ -397,15 +425,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         line2: unlabeled == 0 ? 'All labeled' : '$unlabeled without a room',
         onTap: () => _open(const PhotosHubScreen()),
       ),
-      if (user.role.canManageJobs)
-        _HomeTile(
-          title: 'Room Scanner',
-          icon: Icons.view_in_ar,
-          color: AppColors.teal,
-          line1: _count(roomTotal, 'room'),
-          line2: 'LiDAR and 3D plans',
-          onTap: () => _open(const RoomScannerHubScreen()),
-        ),
+      // Everyone can look; only the owner can add rooms.
+      _HomeTile(
+        title: 'Room Scanner',
+        icon: Icons.view_in_ar,
+        color: AppColors.teal,
+        line1: _count(roomTotal, 'room'),
+        line2: 'LiDAR and 3D plans',
+        onTap: () => _open(const RoomScannerHubScreen()),
+      ),
       _HomeTile(
         title: 'Moisture Logs',
         icon: Icons.water_drop_outlined,

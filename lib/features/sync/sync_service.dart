@@ -19,6 +19,12 @@ const photoBucket = 'job-photos';
 const _pageSize = 500;
 const _batchSize = 50;
 
+/// What the last sync brought in that this phone didn't have yet.
+class SyncNews {
+  final Set<String> newJobIds = {};
+  final List<({String jobId, String userId})> assignments = [];
+}
+
 /// Moves data between this device's database and Supabase.
 ///
 /// PUSH  sends every local row whose syncStatus is not 'synced', then marks it
@@ -35,6 +41,19 @@ class SyncService {
 
   static const _store = FlutterSecureStorage();
   bool _running = false;
+  SyncNews _news = SyncNews();
+
+  /// True while a table downloads for the first time. Everything is "new" then,
+  /// so none of it is news.
+  bool _firstDownload = false;
+
+  /// Returns the news so far and starts a fresh list. Works after a failed sync
+  /// too, because what did arrive won't arrive again.
+  SyncNews takeNews() {
+    final news = _news;
+    _news = SyncNews();
+    return news;
+  }
 
   sb.SupabaseClient get _client => sb.Supabase.instance.client;
 
@@ -139,6 +158,9 @@ class SyncService {
             'weather_dew_point_c': r.weatherDewPointC,
             'weather_at': _iso(r.weatherAt),
             'weather_place': r.weatherPlace,
+            'consent_name': r.consentName,
+            'consent_by': r.consentBy,
+            'consent_at': _iso(r.consentAt),
             'created_at': _iso(r.createdAt),
             'deleted_at': _iso(r.deletedAt),
           },
@@ -174,6 +196,7 @@ class SyncService {
             'wall_area_sqft': r.wallAreaSqFt,
             'perimeter_ft': r.perimeterFt,
             'plan_json': r.planJson,
+            'notes': r.notes,
             'created_at': _iso(r.createdAt),
             'deleted_at': _iso(r.deletedAt),
           },
@@ -413,7 +436,9 @@ class SyncService {
     Future<void> Function(List<Map<String, dynamic>> rows) apply,
   ) async {
     final key = syncCursorKey(table, companyId);
-    var cursor = await _store.read(key: key) ?? '1970-01-01T00:00:00.000Z';
+    final saved = await _store.read(key: key);
+    _firstDownload = saved == null;
+    var cursor = saved ?? '1970-01-01T00:00:00.000Z';
 
     while (true) {
       final rows = await _client
@@ -443,6 +468,9 @@ class SyncService {
       final local = await (_db.select(_db.jobs)..where((t) => t.id.equals(id)))
           .getSingleOrNull();
       if (local != null && local.syncStatus != 'synced') continue;
+      if (local == null && !_firstDownload && m['deleted_at'] == null) {
+        _news.newJobIds.add(id);
+      }
       await _db.into(_db.jobs).insertOnConflictUpdate(
             JobsCompanion(
               id: Value(id),
@@ -469,6 +497,9 @@ class SyncService {
                   Value((m['weather_dew_point_c'] as num?)?.toDouble()),
               weatherAt: Value(_dt(m['weather_at'])),
               weatherPlace: Value(m['weather_place'] as String?),
+              consentName: Value(m['consent_name'] as String?),
+              consentBy: Value(m['consent_by'] as String?),
+              consentAt: Value(_dt(m['consent_at'])),
               createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
               updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
               deletedAt: Value(_dt(m['deleted_at'])),
@@ -500,6 +531,7 @@ class SyncService {
               wallAreaSqFt: Value((m['wall_area_sqft'] as num?)?.toDouble()),
               perimeterFt: Value((m['perimeter_ft'] as num?)?.toDouble()),
               planJson: Value(m['plan_json'] as String?),
+              notes: Value(m['notes'] as String?),
               createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
               updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
               deletedAt: Value(_dt(m['deleted_at'])),
@@ -605,6 +637,12 @@ class SyncService {
             ..where((t) => t.id.equals(id)))
           .getSingleOrNull();
       if (local != null && local.syncStatus != 'synced') continue;
+      if (local == null && !_firstDownload && m['deleted_at'] == null) {
+        _news.assignments.add((
+          jobId: m['job_id'] as String,
+          userId: m['user_id'] as String,
+        ));
+      }
       await _db.into(_db.jobAssignments).insertOnConflictUpdate(
             JobAssignmentsCompanion(
               id: Value(id),

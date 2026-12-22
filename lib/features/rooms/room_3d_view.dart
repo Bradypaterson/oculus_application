@@ -2,14 +2,16 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/units.dart';
 import 'room_geometry.dart';
 
 /// A 3D model of a scanned room that can be turned with one finger and
 /// zoomed with two. Walls, floor, doors and windows come from the scan.
 class Room3DView extends StatefulWidget {
-  const Room3DView({super.key, required this.plan});
+  const Room3DView({super.key, required this.plan, this.units = const Units()});
 
   final RoomPlanModel plan;
+  final Units units;
 
   @override
   State<Room3DView> createState() => _Room3DViewState();
@@ -46,6 +48,7 @@ class _Room3DViewState extends State<Room3DView> {
                 pitch: _pitch,
                 zoom: _zoom,
                 labels: _labels,
+                units: widget.units,
                 lineColor: theme.colorScheme.onSurface,
                 textColor: theme.colorScheme.onSurfaceVariant,
               ),
@@ -83,9 +86,15 @@ class _Room3DViewState extends State<Room3DView> {
 
 /// Full screen version.
 class Room3DScreen extends StatelessWidget {
-  const Room3DScreen({super.key, required this.plan, required this.title});
+  const Room3DScreen({
+    super.key,
+    required this.plan,
+    required this.title,
+    this.units = const Units(),
+  });
 
   final RoomPlanModel plan;
+  final Units units;
   final String title;
 
   @override
@@ -94,7 +103,7 @@ class Room3DScreen extends StatelessWidget {
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(8),
-            child: Room3DView(plan: plan),
+            child: Room3DView(plan: plan, units: units),
           ),
         ),
       );
@@ -123,11 +132,13 @@ class _Room3DPainter extends CustomPainter {
     required this.pitch,
     required this.zoom,
     required this.labels,
+    required this.units,
     required this.lineColor,
     required this.textColor,
   });
 
   final RoomPlanModel plan;
+  final Units units;
   final double yaw;
   final double pitch;
   final double zoom;
@@ -243,7 +254,7 @@ class _Room3DPainter extends CustomPainter {
       );
       tags.add(_Label(
         toScreen(m),
-        '${formatFeetInches(o.widthFt)} x ${formatFeetInches(o.heightFt)}',
+        '${units.length(o.widthFt)} x ${units.length(o.heightFt)}',
         depth,
       ));
     }
@@ -296,7 +307,7 @@ class _Room3DPainter extends CustomPainter {
       final top = toScreen(proj(pts.first.x, pts.first.y, h));
       final tp = TextPainter(
         text: TextSpan(
-          text: 'Ceiling ${formatFeetInches(h)}',
+          text: 'Ceiling ${units.length(h)}',
           style: TextStyle(color: textColor, fontSize: 11),
         ),
         textDirection: TextDirection.ltr,
@@ -311,5 +322,6 @@ class _Room3DPainter extends CustomPainter {
       old.pitch != pitch ||
       old.zoom != zoom ||
       old.labels != labels ||
+      old.units != units ||
       old.plan != plan;
 }

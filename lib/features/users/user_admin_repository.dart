@@ -199,6 +199,21 @@ class UserAdminRepository {
     });
   }
 
+  /// Deletes an account for good. Platform admin only.
+  Future<void> deleteUser(String userId) async {
+    await _call({'action': 'delete_user', 'user_id': userId});
+  }
+
+  /// Deletes a company with all its people, jobs and photos, for good.
+  /// Platform admin only. [confirmName] must match the company's name.
+  Future<void> deleteCompany(String companyId, String confirmName) async {
+    await _call({
+      'action': 'delete_company',
+      'company_id': companyId,
+      'confirm_name': confirmName,
+    });
+  }
+
   Future<void> setActive(String userId, bool active) async {
     await _call({'action': 'set_active', 'user_id': userId, 'active': active});
   }

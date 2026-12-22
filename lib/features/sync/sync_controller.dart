@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/backend_config.dart';
 import '../auth/auth_controller.dart';
+import '../notifications/job_alerts.dart';
 import 'sync_service.dart';
 
 class SyncState {
@@ -70,8 +71,10 @@ class SyncController extends Notifier<SyncState> {
       error = e.toString();
     }
     final pending = await service.pendingCount();
+    final news = service.takeNews();
 
     if (gen != _generation) return; // signed out or switched while syncing
+    unawaited(ref.read(jobAlertsProvider).afterSync(user, news));
     state = SyncState(
       lastSynced: error == null ? DateTime.now() : state.lastSynced,
       error: error,

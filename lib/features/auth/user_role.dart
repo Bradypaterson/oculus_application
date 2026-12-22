@@ -26,6 +26,9 @@ enum UserRole {
   /// Creating, editing and deleting jobs.
   bool get canManageJobs => this != UserRole.employee;
 
+  /// Adding rooms to a job, by LiDAR scan or typed measurements.
+  bool get canAddRooms => this == UserRole.owner;
+
   /// Rate presets and estimate exports.
   bool get canEditRates => this != UserRole.employee;
   bool get canExportEstimates => this != UserRole.employee;

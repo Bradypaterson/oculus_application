@@ -138,6 +138,29 @@ class RoomRepository {
     );
   }
 
+  /// Replaces the room's notes. Blank clears them.
+  Future<void> setNotes(String id, String notes) async {
+    final text = notes.trim();
+    await (_db.update(_db.rooms)..where((r) => r.id.equals(id))).write(
+      RoomsCompanion(
+        notes: Value(text.isEmpty ? null : text),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  }
+
+  /// Adds a voice note under whatever is already there.
+  Future<void> appendNotes(String id, String text) async {
+    if (text.trim().isEmpty) return;
+    await _db.transaction(() async {
+      final room = await (_db.select(_db.rooms)..where((r) => r.id.equals(id)))
+          .getSingle();
+      final before = room.notes?.trim() ?? '';
+      await setNotes(id, before.isEmpty ? text : '$before\n${text.trim()}');
+    });
+  }
+
   Future<void> softDelete(String id) async {
     await (_db.update(_db.rooms)..where((r) => r.id.equals(id))).write(
       RoomsCompanion(

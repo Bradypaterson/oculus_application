@@ -26,8 +26,9 @@ class AppDatabase extends _$AppDatabase {
   /// 6 = photo room name
   /// 7 = room scan columns (areas, plan, usdz)
   /// 8 = labeled addresses + weather on jobs, affected items, selections
+  /// 9 = homeowner consent on jobs, room notes
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// Removes every row from every table. Used when a different company signs
   /// in on this device. Children first, because of foreign keys.
@@ -97,6 +98,12 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(photos, photos.itemId);
             await m.createTable(affectedItems);
             await m.createTable(customerSelections);
+          }
+          if (from < 9) {
+            await m.addColumn(jobs, jobs.consentName);
+            await m.addColumn(jobs, jobs.consentBy);
+            await m.addColumn(jobs, jobs.consentAt);
+            await m.addColumn(rooms, rooms.notes);
           }
         },
         beforeOpen: (details) async {

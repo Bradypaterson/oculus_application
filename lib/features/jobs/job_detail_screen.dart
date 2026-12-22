@@ -6,11 +6,13 @@ import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
 import '../checklists/checklist_repository.dart';
 import '../checklists/job_checklist_screen.dart';
+import '../consent/homeowner_consent.dart';
 import '../items/affected_item_repository.dart';
 import '../photos/job_photos_screen.dart';
 import '../photos/job_photos_section.dart';
 import '../selections/job_selections_screen.dart';
 import '../selections/selection_repository.dart';
+import '../settings/preferences.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import '../rooms/job_rooms_screen.dart';
@@ -20,10 +22,10 @@ import 'job_crew_section.dart';
 import 'job_form_screen.dart';
 import 'job_repository.dart';
 import 'job_status.dart';
-import 'job_weather.dart';
 
 /// Everything about one job.
-/// Owners and managers can edit details, change status and delete.
+/// Owners and managers can edit details (all at once from the top, or one part
+/// by tapping it), change status and delete.
 /// Employees can view, add photos and check checklist steps off.
 class JobDetailScreen extends ConsumerWidget {
   const JobDetailScreen({super.key, required this.jobId});
@@ -75,15 +77,31 @@ class JobDetailScreen extends ConsumerWidget {
     }
 
     final theme = Theme.of(context);
+    final units = ref.watch(unitsProvider);
     final urgent = settings.isUrgent(job.lossType);
     final progress = ref.watch(checklistProgressProvider).value?[job.id];
     final status = job.jobStatus;
 
+    final editIcon = Icon(Icons.edit_outlined,
+        size: 18, color: theme.colorScheme.onSurfaceVariant);
+
     Widget notSet() => Text('Not set',
         style: TextStyle(color: theme.disabledColor, fontStyle: FontStyle.italic));
 
-    /// One label/value row. Employees do not see empty rows.
-    Widget? row(IconData icon, String label, String? value) {
+    /// Opens the form for one part of the job, or all of it. Null for
+    /// employees, who can't change details.
+    VoidCallback? edit([JobSection? part]) => canManage
+        ? () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => JobFormScreen(job: job, section: part),
+              ),
+            )
+        : null;
+
+    /// One label/value row. Employees do not see empty rows. [part] is what
+    /// tapping it edits; press and hold still selects the text to copy.
+    Widget? row(IconData icon, String label, String? value,
+        [JobSection? part]) {
       final empty = value == null || value.trim().isEmpty;
       if (empty && !canManage) return null;
       return Padding(
@@ -98,7 +116,8 @@ class JobDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: theme.textTheme.bodySmall),
-                  empty ? notSet() : SelectableText(value!),
+                  empty ? notSet() : SelectableText(value!,
+                          onTap: part == null ? null : edit(part)),
                 ],
               ),
             ),
@@ -107,20 +126,33 @@ class JobDetailScreen extends ConsumerWidget {
       );
     }
 
-    Widget section(String title, List<Widget?> rows) {
+    /// A card of rows. With [part], owners and managers can tap it to edit.
+    Widget section(String title, List<Widget?> rows, [JobSection? part]) {
       final shown = rows.whereType<Widget>().toList();
       if (shown.isEmpty) return const SizedBox.shrink();
+      final onTap = part == null ? null : edit(part);
       return Card(
         margin: const EdgeInsets.only(bottom: 12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 4),
-              ...shown,
-            ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: theme.textTheme.titleMedium),
+                    ),
+                    if (onTap != null) editIcon,
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ...shown,
+              ],
+            ),
           ),
         ),
       );
@@ -151,11 +183,13 @@ class JobDetailScreen extends ConsumerWidget {
         title: const Text('Job details'),
         actions: [
           if (canManage) ...[
-            IconButton(
-              tooltip: 'Edit job',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => JobFormScreen(job: job)),
+            TextButton.icon(
+              onPressed: edit(),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              label: const Text('Edit all'),
+              // Readable on the bar whatever color it is.
+              style: TextButton.styleFrom(
+                foregroundColor: theme.colorScheme.onSurface,
               ),
             ),
             IconButton(
@@ -195,61 +229,75 @@ class JobDetailScreen extends ConsumerWidget {
           // Header
           Card(
             margin: const EdgeInsets.only(bottom: 12),
+            clipBehavior: Clip.antiAlias,
             shape: urgent
                 ? RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: const BorderSide(color: emergencyColor, width: 2),
                   )
                 : null,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(job.clientName, style: theme.textTheme.headlineSmall),
-                  const SizedBox(height: 4),
-                  Text(job.propertyAddress),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${settings.categoryLabel(job.jobCategory)} • '
-                    '${settings.workTypeLabel(job.lossType)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  if (canManage)
-                    PopupMenuButton<JobStatus>(
-                      tooltip: 'Change status',
-                      onSelected: (s) => ref
-                          .read(jobRepositoryProvider)
-                          .setStatus(job.id, s),
-                      itemBuilder: (_) => [
-                        for (final s in JobStatus.values)
-                          PopupMenuItem(
-                            value: s,
-                            child: Row(
-                              children: [
-                                CircleAvatar(backgroundColor: s.color, radius: 6),
-                                const SizedBox(width: 8),
-                                Text(s.label),
-                              ],
-                            ),
-                          ),
+            child: InkWell(
+              onTap: edit(JobSection.overview),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(job.clientName,
+                              style: theme.textTheme.headlineSmall),
+                        ),
+                        if (canManage) editIcon,
                       ],
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          statusChip,
-                          const Icon(Icons.arrow_drop_down),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(job.propertyAddress),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${settings.categoryLabel(job.jobCategory)} • '
+                      '${settings.workTypeLabel(job.lossType)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    if (canManage)
+                      PopupMenuButton<JobStatus>(
+                        tooltip: 'Change status',
+                        onSelected: (s) => ref
+                            .read(jobRepositoryProvider)
+                            .setStatus(job.id, s),
+                        itemBuilder: (_) => [
+                          for (final s in JobStatus.values)
+                            PopupMenuItem(
+                              value: s,
+                              child: Row(
+                                children: [
+                                  CircleAvatar(backgroundColor: s.color, radius: 6),
+                                  const SizedBox(width: 8),
+                                  Text(s.label),
+                                ],
+                              ),
+                            ),
                         ],
-                      ),
-                    )
-                  else
-                    statusChip,
-                ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            statusChip,
+                            const Icon(Icons.arrow_drop_down),
+                          ],
+                        ),
+                      )
+                    else
+                      statusChip,
+                  ],
+                ),
               ),
             ),
           ),
           JobCrewSection(jobId: job.id),
+          HomeownerConsentCard(job: job, canManage: canManage),
           // Checklist
           Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -279,26 +327,33 @@ class JobDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (canManage)
-            Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: const Icon(Icons.view_in_ar),
-                title: const Text('Rooms'),
-                subtitle: Text(() {
-                  final n = ref.watch(roomCountsProvider).value?[job.id] ?? 0;
-                  return n == 0
-                      ? 'Scan or measure rooms'
-                      : '$n room${n == 1 ? '' : 's'}';
-                }()),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => JobRoomsScreen(jobId: job.id),
-                  ),
+          // Everyone can look. Only the owner adds rooms; managers can edit them.
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.view_in_ar),
+              title: const Text('Rooms'),
+              subtitle: Text(() {
+                final n = ref.watch(roomCountsProvider).value?[job.id] ?? 0;
+                if (n == 0) {
+                  final canAdd = ref
+                          .watch(authControllerProvider)
+                          .user
+                          ?.role
+                          .canAddRooms ??
+                      false;
+                  return canAdd ? 'Scan or measure rooms' : 'No rooms yet';
+                }
+                return '$n room${n == 1 ? '' : 's'}';
+              }()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => JobRoomsScreen(jobId: job.id),
                 ),
               ),
             ),
+          ),
           // Photos
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -348,13 +403,13 @@ class JobDetailScreen extends ConsumerWidget {
             row(Icons.play_arrow_outlined, 'Starts',
                 job.startAt == null
                     ? null
-                    : DateFormat('EEE, MMM d, y • h:mm a').format(job.startAt!)),
+                    : DateFormat('EEE, MMM d, y • h:mm a').format(job.startAt!), JobSection.schedule),
             row(Icons.stop_outlined, 'Ends',
                 job.endAt == null
                     ? null
-                    : DateFormat('EEE, MMM d, y • h:mm a').format(job.endAt!)),
-            row(Icons.timelapse, 'Length', durationText),
-          ]),
+                    : DateFormat('EEE, MMM d, y • h:mm a').format(job.endAt!), JobSection.schedule),
+            row(Icons.timelapse, 'Length', durationText, JobSection.schedule),
+          ], JobSection.schedule),
           section('Property & claim', [
             for (final a in job.addresses)
               row(
@@ -362,18 +417,17 @@ class JobDetailScreen extends ConsumerWidget {
                     ? Icons.location_on_outlined
                     : Icons.home_outlined,
                 a.label,
-                a.address,
-              ),
+                a.address, JobSection.property),
             row(Icons.confirmation_number_outlined, 'Claim number',
-                job.claimNumber),
-            row(Icons.business_outlined, 'Branch', job.branch),
-          ]),
+                job.claimNumber, JobSection.property),
+            row(Icons.business_outlined, 'Branch', job.branch, JobSection.property),
+          ], JobSection.property),
           section('Weather when the job was created', [
             if (job.weatherAt == null)
               row(Icons.cloud_outlined, 'Outdoor conditions', 'Not recorded')
             else ...[
               row(Icons.thermostat, 'Outdoor temperature',
-                  job.weatherTempC == null ? null : formatTemp(job.weatherTempC!)),
+                  job.weatherTempC == null ? null : units.temp(job.weatherTempC!)),
               row(Icons.water_drop_outlined, 'Relative humidity',
                   job.weatherHumidity == null
                       ? null
@@ -381,7 +435,7 @@ class JobDetailScreen extends ConsumerWidget {
               row(Icons.dew_point, 'Dew point',
                   job.weatherDewPointC == null
                       ? null
-                      : formatTemp(job.weatherDewPointC!)),
+                      : units.temp(job.weatherDewPointC!)),
               row(Icons.schedule, 'Conditions at',
                   DateFormat('MMM d, y • h:mm a').format(job.weatherAt!)),
               row(Icons.place_outlined, 'Area', job.weatherPlace),
@@ -389,13 +443,17 @@ class JobDetailScreen extends ConsumerWidget {
             ],
           ]),
           section('Client & insurance', [
-            row(Icons.person_outline, 'Client', job.clientName),
-            row(Icons.phone_outlined, 'Phone', job.clientPhone),
+            row(Icons.person_outline, 'Client', job.clientName, JobSection.client),
+            row(Icons.phone_outlined, 'Phone', job.clientPhone, JobSection.client),
             row(Icons.shield_outlined, 'Insurance carrier',
-                job.insuranceCarrier),
-            row(Icons.badge_outlined, 'Adjuster', job.adjusterName),
-          ]),
-          section('Notes', [row(Icons.notes, 'Job notes', job.notes)]),
+                job.insuranceCarrier, JobSection.client),
+            row(Icons.badge_outlined, 'Adjuster', job.adjusterName, JobSection.client),
+          ], JobSection.client),
+          section(
+            'Notes',
+            [row(Icons.notes, 'Job notes', job.notes, JobSection.notes)],
+            JobSection.notes,
+          ),
           section('Record', [
             row(Icons.add_circle_outline, 'Created',
                 DateFormat('MMM d, y • h:mm a').format(job.createdAt)),
@@ -404,15 +462,6 @@ class JobDetailScreen extends ConsumerWidget {
             row(Icons.cloud_off_outlined, 'Sync',
                 job.syncStatus == 'synced' ? 'Synced' : 'Saved on this device'),
           ]),
-          if (!canManage)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'You can add photos and check off checklist steps. '
-                'Ask a manager or owner to change job details.',
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
         ],
       ),
     );

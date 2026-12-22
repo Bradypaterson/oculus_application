@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/backend_config.dart';
 import '../jobs/job_weather.dart';
+import '../settings/preferences.dart';
 
 /// What came back when asking for the weather here.
 class TodayWeather {
@@ -111,6 +112,7 @@ class TodayWeatherCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final units = ref.watch(unitsProvider);
     final onCard = theme.colorScheme.onPrimaryContainer;
     final result = ref.watch(todayWeatherProvider);
     final reading = result.value?.reading;
@@ -165,8 +167,8 @@ class TodayWeatherCard extends ConsumerWidget {
                   _Stat(
                     icon: Icons.thermostat,
                     label: 'Temperature',
-                    value: '${reading.tempC.toStringAsFixed(1)} °C',
-                    detail: _fahrenheit(reading.tempC),
+                    value: units.temp(reading.tempC),
+                    detail: 'outdoors',
                     color: onCard,
                   ),
                   _Stat(
@@ -179,8 +181,8 @@ class TodayWeatherCard extends ConsumerWidget {
                   _Stat(
                     icon: Icons.dew_point,
                     label: 'Dew point',
-                    value: '${reading.dewPointC.toStringAsFixed(1)} °C',
-                    detail: _fahrenheit(reading.dewPointC),
+                    value: units.temp(reading.dewPointC),
+                    detail: 'outdoors',
                     color: onCard,
                   ),
                 ],
@@ -212,8 +214,6 @@ class TodayWeatherCard extends ConsumerWidget {
     );
   }
 }
-
-String _fahrenheit(double c) => '${(c * 9 / 5 + 32).round()} °F';
 
 class _Stat extends StatelessWidget {
   const _Stat({

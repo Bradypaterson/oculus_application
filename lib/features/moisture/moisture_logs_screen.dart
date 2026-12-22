@@ -9,8 +9,8 @@ import '../jobs/job_address.dart';
 import '../jobs/job_detail_screen.dart';
 import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
-import '../jobs/job_weather.dart';
 import '../settings/company_settings.dart';
+import '../settings/preferences.dart';
 import '../settings/settings_repository.dart';
 import 'today_weather_card.dart';
 
@@ -130,6 +130,7 @@ class _JobDetails extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final units = ref.watch(unitsProvider);
     final crew =
         ref.watch(jobCrewProvider(job.id)).value ?? const <JobAssignment>[];
     final temp = job.weatherTempC;
@@ -190,9 +191,9 @@ class _JobDetails extends ConsumerWidget {
             field(
               'Weather at creation '
                   '(${DateFormat('MMM d, y').format(job.weatherAt!)})',
-              '${formatTemp(temp)}\n'
+              '${units.temp(temp)}\n'
                   '${humidity.round()}% humidity\n'
-                  'Dew point ${formatTemp(dew)}',
+                  'Dew point ${units.temp(dew)}',
             ),
           field('Notes', job.notes),
           const SizedBox(height: 12),

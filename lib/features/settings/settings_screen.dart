@@ -7,11 +7,12 @@ import '../auth/profile_screen.dart';
 import '../auth/user_avatar.dart';
 import '../jobs/job_status.dart';
 import 'company_settings.dart';
+import 'preference_cards.dart';
 import 'settings_repository.dart';
 
-/// Your account (change password), then the company's lists.
+/// Everyone: profile, password, units and notifications.
 ///
-/// The lists are OWNERS ONLY. Edit the company's lists: job types, work types, and the
+/// OWNERS ONLY, below that: the company's lists: job types, work types, and the
 /// checklist steps for each work type. Changes apply to NEW jobs; existing jobs
 /// keep the checklist they already have.
 class SettingsScreen extends ConsumerWidget {
@@ -26,7 +27,7 @@ class SettingsScreen extends ConsumerWidget {
         appBar: AppBar(title: const Text('Settings')),
         body: ListView(
           padding: const EdgeInsets.all(16),
-          children: const [_AccountCard()],
+          children: const [_AccountCard(), UnitsCard(), NotificationsCard()],
         ),
       );
     }
@@ -39,7 +40,12 @@ class SettingsScreen extends ConsumerWidget {
         appBar: AppBar(title: const Text('Settings')),
         body: ListView(
           padding: const EdgeInsets.all(16),
-          children: [const _AccountCard(), Text('$e')],
+          children: [
+            const _AccountCard(),
+            const UnitsCard(),
+            const NotificationsCard(),
+            Text('$e'),
+          ],
         ),
       ),
       data: (s) => _SettingsEditor(key: ObjectKey(s), initial: s),
@@ -65,6 +71,11 @@ class _AccountCard extends ConsumerWidget {
               leading: UserAvatar(user: user),
               title: Text(user.displayName),
               subtitle: Text(user.signInName),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Profile'),
+              subtitle: const Text('Photo, name, phone and email'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
@@ -374,8 +385,12 @@ class _SettingsEditorState extends ConsumerState<_SettingsEditor> {
         padding: const EdgeInsets.all(16),
         children: [
           const _AccountCard(),
+          const UnitsCard(),
+          const NotificationsCard(),
+          Text('Company lists', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
           Text(
-            'Only owners can change these lists. Changes apply to new jobs. '
+            'Changes apply to new jobs. '
             'Jobs that already exist keep the checklist they have.',
             style: theme.textTheme.bodySmall,
           ),

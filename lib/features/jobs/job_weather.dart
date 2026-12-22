@@ -98,7 +98,3 @@ class JobWeather {
     }
   }
 }
-
-/// "4.2 °C (40 °F)"
-String formatTemp(double c) =>
-    '${c.toStringAsFixed(1)} °C (${(c * 9 / 5 + 32).round()} °F)';

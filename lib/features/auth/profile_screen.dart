@@ -245,7 +245,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Email',
                 helperText: !user.canEditEmail
-                    ? 'Ask an owner or manager to change this'
+                    ? null
                     : user.emailLogin
                         ? 'You sign in with this'
                         : 'Saving switches your sign-in to this email',

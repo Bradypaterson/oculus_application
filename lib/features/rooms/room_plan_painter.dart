@@ -3,15 +3,22 @@ import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 
+import '../../core/units.dart';
 import 'room_geometry.dart';
 
 /// Draws a room's 2D plan with wall lengths, doors and windows.
 class RoomPlanPainter extends CustomPainter {
-  RoomPlanPainter(this.plan, {required this.lineColor, required this.textColor});
+  RoomPlanPainter(
+    this.plan, {
+    required this.lineColor,
+    required this.textColor,
+    this.units = const Units(),
+  });
 
   final RoomPlanModel plan;
   final Color lineColor;
   final Color textColor;
+  final Units units;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -74,7 +81,7 @@ class RoomPlanPainter extends CustomPainter {
       final pos = o(mid) + Offset(dx, dy) * 16;
       final tp = TextPainter(
         text: TextSpan(
-          text: formatFeetInches(len),
+          text: units.length(len),
           style: TextStyle(fontSize: 11, color: textColor),
         ),
         textDirection: TextDirection.ltr,
@@ -85,5 +92,5 @@ class RoomPlanPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPlanPainter old) =>
-      old.plan != plan || old.lineColor != lineColor;
+      old.plan != plan || old.lineColor != lineColor || old.units != units;
 }
