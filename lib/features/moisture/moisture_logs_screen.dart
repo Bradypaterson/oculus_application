@@ -1,17 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../jobs/crew_repository.dart';
+import '../jobs/job_address.dart';
+import '../jobs/job_detail_screen.dart';
 import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
+import '../jobs/job_weather.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import 'today_weather_card.dart';
 
-/// Home tile "Moisture Logs": today's weather at the chosen job on top, then
-/// the jobs on the left. The right column is empty until the logs are designed.
+/// Home tile "Moisture Logs": today's weather where the phone is on top, then
+/// the jobs on the left and the selected job's details on the right.
 class MoistureLogsScreen extends ConsumerStatefulWidget {
   const MoistureLogsScreen({super.key});
 
@@ -53,7 +57,7 @@ class _MoistureLogsScreenState extends ConsumerState<MoistureLogsScreen> {
           final shown =
               sorted.where((j) => jobMatchesQuery(j, _query)).toList();
 
-          // Until one is tapped, the first job is used for the weather.
+          // Until one is tapped, the first job is selected.
           Job? selected = sorted.isEmpty ? null : sorted.first;
           for (final j in sorted) {
             if (j.id == _selectedId) selected = j;
@@ -63,7 +67,7 @@ class _MoistureLogsScreenState extends ConsumerState<MoistureLogsScreen> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             child: Column(
               children: [
-                TodayWeatherCard(job: selected),
+                const TodayWeatherCard(),
                 const SizedBox(height: 8),
                 JobSearchField(onChanged: (v) => setState(() => _query = v)),
                 const SizedBox(height: 8),
@@ -91,11 +95,17 @@ class _MoistureLogsScreenState extends ConsumerState<MoistureLogsScreen> {
                               ),
                       ),
                       const SizedBox(width: 8),
-                      // Blank for now.
-                      const Expanded(
+                      Expanded(
                         child: Padding(
-                          padding: EdgeInsets.only(bottom: 16),
-                          child: Card(margin: EdgeInsets.zero),
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: selected == null
+                              ? const Card(margin: EdgeInsets.zero)
+                              : _JobDetails(
+                                  // A new job starts scrolled to the top.
+                                  key: ValueKey(selected.id),
+                                  job: selected,
+                                  settings: settings,
+                                ),
                         ),
                       ),
                     ],
@@ -105,6 +115,96 @@ class _MoistureLogsScreenState extends ConsumerState<MoistureLogsScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// The right column: the main facts about the selected job.
+class _JobDetails extends ConsumerWidget {
+  const _JobDetails({super.key, required this.job, required this.settings});
+
+  final Job job;
+  final CompanySettings settings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final crew =
+        ref.watch(jobCrewProvider(job.id)).value ?? const <JobAssignment>[];
+    final temp = job.weatherTempC;
+    final humidity = job.weatherHumidity;
+    final dew = job.weatherDewPointC;
+
+    // Empty fields are left out to save space.
+    Widget field(String label, String? value) {
+      if (value == null || value.trim().isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.labelSmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            Text(value, style: theme.textTheme.bodyMedium),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Text(job.clientName, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              CircleAvatar(backgroundColor: job.jobStatus.color, radius: 5),
+              const SizedBox(width: 6),
+              Expanded(child: Text(job.jobStatus.label)),
+            ],
+          ),
+          field(
+            'Type',
+            '${settings.categoryLabel(job.jobCategory)} • '
+                '${settings.workTypeLabel(job.lossType)}',
+          ),
+          for (final a in job.addresses) field(a.label, a.address),
+          field('Schedule', formatJobRange(job.startAt, job.endAt)),
+          field('Crew', crew.map((c) => c.displayName).join(', ')),
+          field('Phone', job.clientPhone),
+          field('Claim number', job.claimNumber),
+          field('Insurance carrier', job.insuranceCarrier),
+          field('Adjuster', job.adjusterName),
+          field('Branch', job.branch),
+          if (job.weatherAt != null &&
+              temp != null &&
+              humidity != null &&
+              dew != null)
+            field(
+              'Weather at creation '
+                  '(${DateFormat('MMM d, y').format(job.weatherAt!)})',
+              '${formatTemp(temp)}\n'
+                  '${humidity.round()}% humidity\n'
+                  'Dew point ${formatTemp(dew)}',
+            ),
+          field('Notes', job.notes),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => JobDetailScreen(jobId: job.id),
+              ),
+            ),
+            child: const Text('Open job'),
+          ),
+        ],
       ),
     );
   }

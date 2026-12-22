@@ -1,191 +1,183 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/backend_config.dart';
-import '../../data/database/app_database.dart';
 import '../jobs/job_weather.dart';
 
-/// What came back when asking for today's weather.
+/// What came back when asking for the weather here.
 class TodayWeather {
-  const TodayWeather({this.reading, this.message});
+  const TodayWeather({this.reading, this.message, this.needsSettings = false});
   final WeatherReading? reading;
 
   /// Why there is no reading.
   final String? message;
+
+  /// Location was refused for good: only the phone's settings can allow it.
+  final bool needsSettings;
 }
 
-/// Live weather for an address. Only for showing on screen: it never changes
-/// the weather saved with the job. A reading is reused for 30 minutes.
-final todayWeatherProvider = FutureProvider.autoDispose
-    .family<TodayWeather, String>((ref, address) async {
+/// Live weather where the phone is now. Only for showing on screen: it never
+/// changes the weather saved with a job. Asked again each time the page opens,
+/// because the phone may have moved.
+final todayWeatherProvider =
+    FutureProvider.autoDispose<TodayWeather>((ref) async {
   if (!backendConfigured) {
     return const TodayWeather(message: 'Weather needs a cloud connection.');
   }
+
+  final Position here;
   try {
-    final reading = await fetchWeather(address);
-    if (reading == null) {
+    if (!await Geolocator.isLocationServiceEnabled()) {
       return const TodayWeather(
-        message: "Couldn't find this address. "
-            'Add the province or postal code to the job.',
+        message: "Turn on Location Services to see today's weather.",
       );
     }
-    if (ref.mounted) {
-      final link = ref.keepAlive();
-      final timer = Timer(const Duration(minutes: 30), link.close);
-      ref.onDispose(timer.cancel);
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
     }
-    return TodayWeather(reading: reading);
+    if (permission == LocationPermission.deniedForever) {
+      return const TodayWeather(
+        message: "Allow location for Oculus to see today's weather.",
+        needsSettings: true,
+      );
+    }
+    if (permission == LocationPermission.denied) {
+      return const TodayWeather(
+        message: "Allow location to see today's weather, then tap refresh.",
+      );
+    }
+    // Weather only needs the area, which is also faster and saves battery.
+    here = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.low,
+        timeLimit: Duration(seconds: 20),
+      ),
+    );
   } catch (_) {
     return const TodayWeather(
-      message: "Couldn't get today's weather. Check your connection.",
+      message: "Couldn't find where this phone is. Tap refresh to try again.",
+    );
+  }
+
+  try {
+    final reading = await fetchWeatherAt(here.latitude, here.longitude);
+    return reading == null
+        ? const TodayWeather(message: 'No weather available for this location.')
+        : TodayWeather(reading: reading);
+  } catch (_) {
+    return const TodayWeather(
+      message: "Couldn't get today's weather. Tap refresh to try again.",
     );
   }
 });
 
-/// Today's outdoor conditions at one job. If they can't be loaded, shows the
-/// weather saved when the job was created, clearly dated.
+/// Today's outdoor conditions at the phone's current location.
 class TodayWeatherCard extends ConsumerWidget {
-  const TodayWeatherCard({super.key, required this.job});
-
-  final Job? job;
-
-  WeatherReading? _saved(Job job) {
-    final temp = job.weatherTempC;
-    final humidity = job.weatherHumidity;
-    final dew = job.weatherDewPointC;
-    final at = job.weatherAt;
-    if (temp == null || humidity == null || dew == null || at == null) {
-      return null;
-    }
-    return WeatherReading(
-      tempC: temp,
-      humidity: humidity,
-      dewPointC: dew,
-      at: at,
-      place: job.weatherPlace,
-    );
-  }
+  const TodayWeatherCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final onCard = theme.colorScheme.onPrimaryContainer;
-    final job = this.job;
-
-    Widget body;
-    if (job == null) {
-      body = Text(
-        "Add a job to see today's weather there.",
-        style: TextStyle(color: onCard),
-      );
-    } else {
-      final provider = todayWeatherProvider(job.propertyAddress);
-      final result = ref.watch(provider);
-      final today = result.value;
-      final live = today?.reading;
-      final reading = live ?? (result.isLoading ? null : _saved(job));
-
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      live != null || reading == null
-                          ? "Today's weather"
-                          : 'Weather when the job was created',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: onCard,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      '${job.clientName} • '
-                      '${DateFormat('EEE, MMM d, h:mm a').format(reading?.at ?? DateTime.now())}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: onCard),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Refresh weather',
-                icon: Icon(Icons.refresh, color: onCard),
-                onPressed:
-                    result.isLoading ? null : () => ref.invalidate(provider),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (result.isLoading && reading == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (reading != null)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Stat(
-                  icon: Icons.thermostat,
-                  label: 'Temperature',
-                  value: '${reading.tempC.toStringAsFixed(1)} °C',
-                  detail: _fahrenheit(reading.tempC),
-                  color: onCard,
-                ),
-                _Stat(
-                  icon: Icons.water_drop_outlined,
-                  label: 'Humidity',
-                  value: '${reading.humidity.round()}%',
-                  detail: 'relative',
-                  color: onCard,
-                ),
-                _Stat(
-                  icon: Icons.dew_point,
-                  label: 'Dew point',
-                  value: '${reading.dewPointC.toStringAsFixed(1)} °C',
-                  detail: _fahrenheit(reading.dewPointC),
-                  color: onCard,
-                ),
-              ],
-            ),
-          if (live == null && today?.message != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                today!.message!,
-                style: theme.textTheme.bodySmall?.copyWith(color: onCard),
-              ),
-            ),
-          if (reading != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                [
-                  if (reading.place != null) reading.place!,
-                  'MET Norway (CC BY 4.0)',
-                ].join(' • '),
-                style: theme.textTheme.labelSmall?.copyWith(color: onCard),
-              ),
-            ),
-        ],
-      );
-    }
+    final result = ref.watch(todayWeatherProvider);
+    final reading = result.value?.reading;
+    final message = result.value?.message;
 
     return Card(
       margin: EdgeInsets.zero,
       color: theme.colorScheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
-        child: SizedBox(width: double.infinity, child: body),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Today's weather",
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: onCard,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Current location • '
+                        '${DateFormat('EEE, MMM d, h:mm a').format(reading?.at ?? DateTime.now())}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            theme.textTheme.bodySmall?.copyWith(color: onCard),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Refresh weather',
+                  icon: Icon(Icons.refresh, color: onCard),
+                  onPressed: result.isLoading
+                      ? null
+                      : () => ref.invalidate(todayWeatherProvider),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (reading != null) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Stat(
+                    icon: Icons.thermostat,
+                    label: 'Temperature',
+                    value: '${reading.tempC.toStringAsFixed(1)} °C',
+                    detail: _fahrenheit(reading.tempC),
+                    color: onCard,
+                  ),
+                  _Stat(
+                    icon: Icons.water_drop_outlined,
+                    label: 'Humidity',
+                    value: '${reading.humidity.round()}%',
+                    detail: 'relative',
+                    color: onCard,
+                  ),
+                  _Stat(
+                    icon: Icons.dew_point,
+                    label: 'Dew point',
+                    value: '${reading.dewPointC.toStringAsFixed(1)} °C',
+                    detail: _fahrenheit(reading.dewPointC),
+                    color: onCard,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'MET Norway (CC BY 4.0)',
+                style: theme.textTheme.labelSmall?.copyWith(color: onCard),
+              ),
+            ] else if (result.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              Text(
+                message ?? "Couldn't get today's weather.",
+                style: TextStyle(color: onCard),
+              ),
+              if (result.value?.needsSettings ?? false)
+                TextButton(
+                  onPressed: () => Geolocator.openAppSettings(),
+                  child: const Text('Open settings'),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }

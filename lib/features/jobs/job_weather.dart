@@ -29,9 +29,20 @@ class WeatherReading {
 
 /// The outdoor weather at [address] right now, or null if the place can't be
 /// found. Throws when there is no connection or the service has a problem.
-Future<WeatherReading?> fetchWeather(String address) async {
+Future<WeatherReading?> fetchWeather(String address) =>
+    _askWeather({'address': address});
+
+/// The same for a point on the map. Rounded to about 1 km before it is sent,
+/// which is all the weather needs.
+Future<WeatherReading?> fetchWeatherAt(double latitude, double longitude) =>
+    _askWeather({
+      'lat': double.parse(latitude.toStringAsFixed(2)),
+      'lon': double.parse(longitude.toStringAsFixed(2)),
+    });
+
+Future<WeatherReading?> _askWeather(Map<String, dynamic> body) async {
   final res = await sb.Supabase.instance.client.functions
-      .invoke('job-weather', body: {'address': address})
+      .invoke('job-weather', body: body)
       .timeout(const Duration(seconds: 25));
   final d = res.data;
   if (d is! Map || d['found'] != true) return null;
