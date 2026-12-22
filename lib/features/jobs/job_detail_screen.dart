@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
 import '../checklists/checklist_repository.dart';
 import '../checklists/job_checklist_screen.dart';
@@ -97,7 +98,7 @@ class JobDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: theme.textTheme.bodySmall),
-                  empty ? notSet() : SelectableText(value),
+                  empty ? notSet() : SelectableText(value!),
                 ],
               ),
             ),

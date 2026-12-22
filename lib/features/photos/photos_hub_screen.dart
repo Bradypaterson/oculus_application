@@ -112,7 +112,7 @@ class _PhotosHubScreenState extends ConsumerState<PhotosHubScreen> {
                 }
                 return ListView.separated(
                   itemCount: shown.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final job = shown[i];
                     final s = stats[job.id];

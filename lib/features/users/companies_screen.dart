@@ -77,7 +77,7 @@ class _CompaniesScreenState extends ConsumerState<CompaniesScreen> {
           return ListView.separated(
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: companies.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final c = companies[i];
               return ListTile(

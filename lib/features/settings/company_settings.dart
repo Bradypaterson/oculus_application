@@ -2,7 +2,6 @@
 /// Built-in defaults live here. Owners can change them in Settings; their
 /// version is stored in Supabase (table company_settings) and cached on the
 /// phone so it works offline.
-library;
 
 /// "water_damage_2" -> "Water damage 2". Used if an option was deleted but old
 /// jobs still point at it.

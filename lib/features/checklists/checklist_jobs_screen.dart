@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
@@ -62,7 +63,7 @@ class _ChecklistJobsScreenState extends ConsumerState<ChecklistJobsScreen> {
 
           return ListView.separated(
             itemCount: sorted.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final job = sorted[i];
               final urgent = settings.isUrgent(job.lossType);
