@@ -11,6 +11,8 @@ import '../auth/profile_screen.dart';
 import '../auth/user_avatar.dart';
 import '../checklists/checklist_jobs_screen.dart';
 import '../checklists/checklist_repository.dart';
+import '../equipment/equipment_hub_screen.dart';
+import '../equipment/equipment_repository.dart';
 import '../jobs/crew_repository.dart';
 import '../jobs/job_detail_screen.dart';
 import '../jobs/job_form_screen.dart';
@@ -409,6 +411,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final progress = ref.watch(checklistProgressProvider).value ?? const {};
     final photos = ref.watch(photoStatsProvider).value ?? const {};
     final rooms = ref.watch(roomCountsProvider).value ?? const {};
+    final equipmentOut = ref.watch(equipmentOutProvider).value ?? const [];
     final selections = ref.watch(selectionCountsProvider).value ?? const {};
 
     final active =
@@ -473,6 +476,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         line1: _count(roomTotal, 'room'),
         line2: 'LiDAR and 3D plans',
         onTap: () => _open(const RoomScannerHubScreen()),
+      ),
+      _HomeTile(
+        title: 'Equipment',
+        icon: Icons.air,
+        color: AppColors.teal,
+        line1: '${equipmentOut.length} on site',
+        line2: equipmentOut.isEmpty
+            ? 'Air movers, dehumidifiers'
+            : _count({for (final e in equipmentOut) e.jobId}.length, 'job'),
+        onTap: () => _open(const EquipmentHubScreen()),
       ),
       _HomeTile(
         title: 'Moisture Logs',

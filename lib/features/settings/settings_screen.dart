@@ -7,6 +7,7 @@ import '../auth/profile_screen.dart';
 import '../auth/user_avatar.dart';
 import '../jobs/job_status.dart';
 import 'company_settings.dart';
+import 'form_settings_card.dart';
 import 'pay_settings_card.dart';
 import 'preference_cards.dart';
 import 'settings_repository.dart';
@@ -152,7 +153,7 @@ class _SettingsEditorState extends ConsumerState<_SettingsEditor> {
         content: const Text(
           'This replaces all your job types, work types and checklist steps '
           'with the built-in defaults. Existing jobs keep their checklists, '
-          'and pay periods stay the same.',
+          'and pay periods and form wording stay the same.',
         ),
         actions: [
           TextButton(
@@ -392,6 +393,10 @@ class _SettingsEditorState extends ConsumerState<_SettingsEditor> {
           PaySettingsCard(
             schedule: _draft.pay,
             onChanged: (v) => _change(_draft.copyWith(pay: v)),
+          ),
+          FormSettingsCard(
+            forms: _draft.forms,
+            onChanged: (v) => _change(_draft.copyWith(forms: v)),
           ),
           Text('Company lists', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),

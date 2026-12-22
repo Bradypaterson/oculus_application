@@ -7539,6 +7539,15 @@ class $TimeEntriesTable extends TimeEntries
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _jobIdMeta = const VerificationMeta('jobId');
+  @override
+  late final GeneratedColumn<String> jobId = GeneratedColumn<String>(
+    'job_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _outTypedMeta = const VerificationMeta(
     'outTyped',
   );
@@ -7564,6 +7573,7 @@ class $TimeEntriesTable extends TimeEntries
     userId,
     clockInAt,
     clockOutAt,
+    jobId,
     outTyped,
   ];
   @override
@@ -7632,6 +7642,12 @@ class $TimeEntriesTable extends TimeEntries
         ),
       );
     }
+    if (data.containsKey('job_id')) {
+      context.handle(
+        _jobIdMeta,
+        jobId.isAcceptableOrUnknown(data['job_id']!, _jobIdMeta),
+      );
+    }
     if (data.containsKey('out_typed')) {
       context.handle(
         _outTypedMeta,
@@ -7679,6 +7695,10 @@ class $TimeEntriesTable extends TimeEntries
         DriftSqlType.dateTime,
         data['${effectivePrefix}clock_out_at'],
       ),
+      jobId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}job_id'],
+      ),
       outTyped: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}out_typed'],
@@ -7701,6 +7721,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
   final String userId;
   final DateTime clockInAt;
   final DateTime? clockOutAt;
+  final String? jobId;
   final bool outTyped;
   const TimeEntry({
     required this.id,
@@ -7711,6 +7732,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     required this.userId,
     required this.clockInAt,
     this.clockOutAt,
+    this.jobId,
     required this.outTyped,
   });
   @override
@@ -7727,6 +7749,9 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     map['clock_in_at'] = Variable<DateTime>(clockInAt);
     if (!nullToAbsent || clockOutAt != null) {
       map['clock_out_at'] = Variable<DateTime>(clockOutAt);
+    }
+    if (!nullToAbsent || jobId != null) {
+      map['job_id'] = Variable<String>(jobId);
     }
     map['out_typed'] = Variable<bool>(outTyped);
     return map;
@@ -7746,6 +7771,9 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       clockOutAt: clockOutAt == null && nullToAbsent
           ? const Value.absent()
           : Value(clockOutAt),
+      jobId: jobId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(jobId),
       outTyped: Value(outTyped),
     );
   }
@@ -7764,6 +7792,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       userId: serializer.fromJson<String>(json['userId']),
       clockInAt: serializer.fromJson<DateTime>(json['clockInAt']),
       clockOutAt: serializer.fromJson<DateTime?>(json['clockOutAt']),
+      jobId: serializer.fromJson<String?>(json['jobId']),
       outTyped: serializer.fromJson<bool>(json['outTyped']),
     );
   }
@@ -7779,6 +7808,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       'userId': serializer.toJson<String>(userId),
       'clockInAt': serializer.toJson<DateTime>(clockInAt),
       'clockOutAt': serializer.toJson<DateTime?>(clockOutAt),
+      'jobId': serializer.toJson<String?>(jobId),
       'outTyped': serializer.toJson<bool>(outTyped),
     };
   }
@@ -7792,6 +7822,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     String? userId,
     DateTime? clockInAt,
     Value<DateTime?> clockOutAt = const Value.absent(),
+    Value<String?> jobId = const Value.absent(),
     bool? outTyped,
   }) => TimeEntry(
     id: id ?? this.id,
@@ -7802,6 +7833,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     userId: userId ?? this.userId,
     clockInAt: clockInAt ?? this.clockInAt,
     clockOutAt: clockOutAt.present ? clockOutAt.value : this.clockOutAt,
+    jobId: jobId.present ? jobId.value : this.jobId,
     outTyped: outTyped ?? this.outTyped,
   );
   TimeEntry copyWithCompanion(TimeEntriesCompanion data) {
@@ -7818,6 +7850,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       clockOutAt: data.clockOutAt.present
           ? data.clockOutAt.value
           : this.clockOutAt,
+      jobId: data.jobId.present ? data.jobId.value : this.jobId,
       outTyped: data.outTyped.present ? data.outTyped.value : this.outTyped,
     );
   }
@@ -7833,6 +7866,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
           ..write('userId: $userId, ')
           ..write('clockInAt: $clockInAt, ')
           ..write('clockOutAt: $clockOutAt, ')
+          ..write('jobId: $jobId, ')
           ..write('outTyped: $outTyped')
           ..write(')'))
         .toString();
@@ -7848,6 +7882,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     userId,
     clockInAt,
     clockOutAt,
+    jobId,
     outTyped,
   );
   @override
@@ -7862,6 +7897,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
           other.userId == this.userId &&
           other.clockInAt == this.clockInAt &&
           other.clockOutAt == this.clockOutAt &&
+          other.jobId == this.jobId &&
           other.outTyped == this.outTyped);
 }
 
@@ -7874,6 +7910,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
   final Value<String> userId;
   final Value<DateTime> clockInAt;
   final Value<DateTime?> clockOutAt;
+  final Value<String?> jobId;
   final Value<bool> outTyped;
   final Value<int> rowid;
   const TimeEntriesCompanion({
@@ -7885,6 +7922,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     this.userId = const Value.absent(),
     this.clockInAt = const Value.absent(),
     this.clockOutAt = const Value.absent(),
+    this.jobId = const Value.absent(),
     this.outTyped = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -7897,6 +7935,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     required String userId,
     required DateTime clockInAt,
     this.clockOutAt = const Value.absent(),
+    this.jobId = const Value.absent(),
     this.outTyped = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -7911,6 +7950,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     Expression<String>? userId,
     Expression<DateTime>? clockInAt,
     Expression<DateTime>? clockOutAt,
+    Expression<String>? jobId,
     Expression<bool>? outTyped,
     Expression<int>? rowid,
   }) {
@@ -7923,6 +7963,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
       if (userId != null) 'user_id': userId,
       if (clockInAt != null) 'clock_in_at': clockInAt,
       if (clockOutAt != null) 'clock_out_at': clockOutAt,
+      if (jobId != null) 'job_id': jobId,
       if (outTyped != null) 'out_typed': outTyped,
       if (rowid != null) 'rowid': rowid,
     });
@@ -7937,6 +7978,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     Value<String>? userId,
     Value<DateTime>? clockInAt,
     Value<DateTime?>? clockOutAt,
+    Value<String?>? jobId,
     Value<bool>? outTyped,
     Value<int>? rowid,
   }) {
@@ -7949,6 +7991,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
       userId: userId ?? this.userId,
       clockInAt: clockInAt ?? this.clockInAt,
       clockOutAt: clockOutAt ?? this.clockOutAt,
+      jobId: jobId ?? this.jobId,
       outTyped: outTyped ?? this.outTyped,
       rowid: rowid ?? this.rowid,
     );
@@ -7981,6 +8024,9 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     if (clockOutAt.present) {
       map['clock_out_at'] = Variable<DateTime>(clockOutAt.value);
     }
+    if (jobId.present) {
+      map['job_id'] = Variable<String>(jobId.value);
+    }
     if (outTyped.present) {
       map['out_typed'] = Variable<bool>(outTyped.value);
     }
@@ -8001,7 +8047,1558 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
           ..write('userId: $userId, ')
           ..write('clockInAt: $clockInAt, ')
           ..write('clockOutAt: $clockOutAt, ')
+          ..write('jobId: $jobId, ')
           ..write('outTyped: $outTyped, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EquipmentLogsTable extends EquipmentLogs
+    with TableInfo<$EquipmentLogsTable, EquipmentLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EquipmentLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _jobIdMeta = const VerificationMeta('jobId');
+  @override
+  late final GeneratedColumn<String> jobId = GeneratedColumn<String>(
+    'job_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES jobs (id)',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _roomNameMeta = const VerificationMeta(
+    'roomName',
+  );
+  @override
+  late final GeneratedColumn<String> roomName = GeneratedColumn<String>(
+    'room_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _placedAtMeta = const VerificationMeta(
+    'placedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> placedAt = GeneratedColumn<DateTime>(
+    'placed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _placedByMeta = const VerificationMeta(
+    'placedBy',
+  );
+  @override
+  late final GeneratedColumn<String> placedBy = GeneratedColumn<String>(
+    'placed_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _removedAtMeta = const VerificationMeta(
+    'removedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> removedAt = GeneratedColumn<DateTime>(
+    'removed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _removedByMeta = const VerificationMeta(
+    'removedBy',
+  );
+  @override
+  late final GeneratedColumn<String> removedBy = GeneratedColumn<String>(
+    'removed_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    jobId,
+    kind,
+    label,
+    roomName,
+    notes,
+    placedAt,
+    placedBy,
+    removedAt,
+    removedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'equipment_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EquipmentLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('job_id')) {
+      context.handle(
+        _jobIdMeta,
+        jobId.isAcceptableOrUnknown(data['job_id']!, _jobIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jobIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('room_name')) {
+      context.handle(
+        _roomNameMeta,
+        roomName.isAcceptableOrUnknown(data['room_name']!, _roomNameMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('placed_at')) {
+      context.handle(
+        _placedAtMeta,
+        placedAt.isAcceptableOrUnknown(data['placed_at']!, _placedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_placedAtMeta);
+    }
+    if (data.containsKey('placed_by')) {
+      context.handle(
+        _placedByMeta,
+        placedBy.isAcceptableOrUnknown(data['placed_by']!, _placedByMeta),
+      );
+    }
+    if (data.containsKey('removed_at')) {
+      context.handle(
+        _removedAtMeta,
+        removedAt.isAcceptableOrUnknown(data['removed_at']!, _removedAtMeta),
+      );
+    }
+    if (data.containsKey('removed_by')) {
+      context.handle(
+        _removedByMeta,
+        removedBy.isAcceptableOrUnknown(data['removed_by']!, _removedByMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EquipmentLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EquipmentLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      jobId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}job_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      roomName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}room_name'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      placedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}placed_at'],
+      )!,
+      placedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}placed_by'],
+      ),
+      removedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}removed_at'],
+      ),
+      removedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}removed_by'],
+      ),
+    );
+  }
+
+  @override
+  $EquipmentLogsTable createAlias(String alias) {
+    return $EquipmentLogsTable(attachedDatabase, alias);
+  }
+}
+
+class EquipmentLog extends DataClass implements Insertable<EquipmentLog> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String syncStatus;
+  final String jobId;
+  final String kind;
+  final String? label;
+  final String? roomName;
+  final String? notes;
+  final DateTime placedAt;
+  final String? placedBy;
+  final DateTime? removedAt;
+  final String? removedBy;
+  const EquipmentLog({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
+    required this.jobId,
+    required this.kind,
+    this.label,
+    this.roomName,
+    this.notes,
+    required this.placedAt,
+    this.placedBy,
+    this.removedAt,
+    this.removedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_status'] = Variable<String>(syncStatus);
+    map['job_id'] = Variable<String>(jobId);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || roomName != null) {
+      map['room_name'] = Variable<String>(roomName);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['placed_at'] = Variable<DateTime>(placedAt);
+    if (!nullToAbsent || placedBy != null) {
+      map['placed_by'] = Variable<String>(placedBy);
+    }
+    if (!nullToAbsent || removedAt != null) {
+      map['removed_at'] = Variable<DateTime>(removedAt);
+    }
+    if (!nullToAbsent || removedBy != null) {
+      map['removed_by'] = Variable<String>(removedBy);
+    }
+    return map;
+  }
+
+  EquipmentLogsCompanion toCompanion(bool nullToAbsent) {
+    return EquipmentLogsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
+      jobId: Value(jobId),
+      kind: Value(kind),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      roomName: roomName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(roomName),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      placedAt: Value(placedAt),
+      placedBy: placedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placedBy),
+      removedAt: removedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(removedAt),
+      removedBy: removedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(removedBy),
+    );
+  }
+
+  factory EquipmentLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EquipmentLog(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      jobId: serializer.fromJson<String>(json['jobId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      label: serializer.fromJson<String?>(json['label']),
+      roomName: serializer.fromJson<String?>(json['roomName']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      placedAt: serializer.fromJson<DateTime>(json['placedAt']),
+      placedBy: serializer.fromJson<String?>(json['placedBy']),
+      removedAt: serializer.fromJson<DateTime?>(json['removedAt']),
+      removedBy: serializer.fromJson<String?>(json['removedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'jobId': serializer.toJson<String>(jobId),
+      'kind': serializer.toJson<String>(kind),
+      'label': serializer.toJson<String?>(label),
+      'roomName': serializer.toJson<String?>(roomName),
+      'notes': serializer.toJson<String?>(notes),
+      'placedAt': serializer.toJson<DateTime>(placedAt),
+      'placedBy': serializer.toJson<String?>(placedBy),
+      'removedAt': serializer.toJson<DateTime?>(removedAt),
+      'removedBy': serializer.toJson<String?>(removedBy),
+    };
+  }
+
+  EquipmentLog copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? syncStatus,
+    String? jobId,
+    String? kind,
+    Value<String?> label = const Value.absent(),
+    Value<String?> roomName = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+    DateTime? placedAt,
+    Value<String?> placedBy = const Value.absent(),
+    Value<DateTime?> removedAt = const Value.absent(),
+    Value<String?> removedBy = const Value.absent(),
+  }) => EquipmentLog(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    jobId: jobId ?? this.jobId,
+    kind: kind ?? this.kind,
+    label: label.present ? label.value : this.label,
+    roomName: roomName.present ? roomName.value : this.roomName,
+    notes: notes.present ? notes.value : this.notes,
+    placedAt: placedAt ?? this.placedAt,
+    placedBy: placedBy.present ? placedBy.value : this.placedBy,
+    removedAt: removedAt.present ? removedAt.value : this.removedAt,
+    removedBy: removedBy.present ? removedBy.value : this.removedBy,
+  );
+  EquipmentLog copyWithCompanion(EquipmentLogsCompanion data) {
+    return EquipmentLog(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      jobId: data.jobId.present ? data.jobId.value : this.jobId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      label: data.label.present ? data.label.value : this.label,
+      roomName: data.roomName.present ? data.roomName.value : this.roomName,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      placedAt: data.placedAt.present ? data.placedAt.value : this.placedAt,
+      placedBy: data.placedBy.present ? data.placedBy.value : this.placedBy,
+      removedAt: data.removedAt.present ? data.removedAt.value : this.removedAt,
+      removedBy: data.removedBy.present ? data.removedBy.value : this.removedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EquipmentLog(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('jobId: $jobId, ')
+          ..write('kind: $kind, ')
+          ..write('label: $label, ')
+          ..write('roomName: $roomName, ')
+          ..write('notes: $notes, ')
+          ..write('placedAt: $placedAt, ')
+          ..write('placedBy: $placedBy, ')
+          ..write('removedAt: $removedAt, ')
+          ..write('removedBy: $removedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    jobId,
+    kind,
+    label,
+    roomName,
+    notes,
+    placedAt,
+    placedBy,
+    removedAt,
+    removedBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EquipmentLog &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
+          other.jobId == this.jobId &&
+          other.kind == this.kind &&
+          other.label == this.label &&
+          other.roomName == this.roomName &&
+          other.notes == this.notes &&
+          other.placedAt == this.placedAt &&
+          other.placedBy == this.placedBy &&
+          other.removedAt == this.removedAt &&
+          other.removedBy == this.removedBy);
+}
+
+class EquipmentLogsCompanion extends UpdateCompanion<EquipmentLog> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> syncStatus;
+  final Value<String> jobId;
+  final Value<String> kind;
+  final Value<String?> label;
+  final Value<String?> roomName;
+  final Value<String?> notes;
+  final Value<DateTime> placedAt;
+  final Value<String?> placedBy;
+  final Value<DateTime?> removedAt;
+  final Value<String?> removedBy;
+  final Value<int> rowid;
+  const EquipmentLogsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.jobId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.label = const Value.absent(),
+    this.roomName = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.placedAt = const Value.absent(),
+    this.placedBy = const Value.absent(),
+    this.removedAt = const Value.absent(),
+    this.removedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EquipmentLogsCompanion.insert({
+    required String id,
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    required String jobId,
+    required String kind,
+    this.label = const Value.absent(),
+    this.roomName = const Value.absent(),
+    this.notes = const Value.absent(),
+    required DateTime placedAt,
+    this.placedBy = const Value.absent(),
+    this.removedAt = const Value.absent(),
+    this.removedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       jobId = Value(jobId),
+       kind = Value(kind),
+       placedAt = Value(placedAt);
+  static Insertable<EquipmentLog> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? syncStatus,
+    Expression<String>? jobId,
+    Expression<String>? kind,
+    Expression<String>? label,
+    Expression<String>? roomName,
+    Expression<String>? notes,
+    Expression<DateTime>? placedAt,
+    Expression<String>? placedBy,
+    Expression<DateTime>? removedAt,
+    Expression<String>? removedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (jobId != null) 'job_id': jobId,
+      if (kind != null) 'kind': kind,
+      if (label != null) 'label': label,
+      if (roomName != null) 'room_name': roomName,
+      if (notes != null) 'notes': notes,
+      if (placedAt != null) 'placed_at': placedAt,
+      if (placedBy != null) 'placed_by': placedBy,
+      if (removedAt != null) 'removed_at': removedAt,
+      if (removedBy != null) 'removed_by': removedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EquipmentLogsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? syncStatus,
+    Value<String>? jobId,
+    Value<String>? kind,
+    Value<String?>? label,
+    Value<String?>? roomName,
+    Value<String?>? notes,
+    Value<DateTime>? placedAt,
+    Value<String?>? placedBy,
+    Value<DateTime?>? removedAt,
+    Value<String?>? removedBy,
+    Value<int>? rowid,
+  }) {
+    return EquipmentLogsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      jobId: jobId ?? this.jobId,
+      kind: kind ?? this.kind,
+      label: label ?? this.label,
+      roomName: roomName ?? this.roomName,
+      notes: notes ?? this.notes,
+      placedAt: placedAt ?? this.placedAt,
+      placedBy: placedBy ?? this.placedBy,
+      removedAt: removedAt ?? this.removedAt,
+      removedBy: removedBy ?? this.removedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (jobId.present) {
+      map['job_id'] = Variable<String>(jobId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (roomName.present) {
+      map['room_name'] = Variable<String>(roomName.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (placedAt.present) {
+      map['placed_at'] = Variable<DateTime>(placedAt.value);
+    }
+    if (placedBy.present) {
+      map['placed_by'] = Variable<String>(placedBy.value);
+    }
+    if (removedAt.present) {
+      map['removed_at'] = Variable<DateTime>(removedAt.value);
+    }
+    if (removedBy.present) {
+      map['removed_by'] = Variable<String>(removedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EquipmentLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('jobId: $jobId, ')
+          ..write('kind: $kind, ')
+          ..write('label: $label, ')
+          ..write('roomName: $roomName, ')
+          ..write('notes: $notes, ')
+          ..write('placedAt: $placedAt, ')
+          ..write('placedBy: $placedBy, ')
+          ..write('removedAt: $removedAt, ')
+          ..write('removedBy: $removedBy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SignaturesTable extends Signatures
+    with TableInfo<$SignaturesTable, Signature> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SignaturesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _jobIdMeta = const VerificationMeta('jobId');
+  @override
+  late final GeneratedColumn<String> jobId = GeneratedColumn<String>(
+    'job_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES jobs (id)',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _signerNameMeta = const VerificationMeta(
+    'signerName',
+  );
+  @override
+  late final GeneratedColumn<String> signerName = GeneratedColumn<String>(
+    'signer_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _strokesMeta = const VerificationMeta(
+    'strokes',
+  );
+  @override
+  late final GeneratedColumn<String> strokes = GeneratedColumn<String>(
+    'strokes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _witnessedByMeta = const VerificationMeta(
+    'witnessedBy',
+  );
+  @override
+  late final GeneratedColumn<String> witnessedBy = GeneratedColumn<String>(
+    'witnessed_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _signedAtMeta = const VerificationMeta(
+    'signedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> signedAt = GeneratedColumn<DateTime>(
+    'signed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    jobId,
+    kind,
+    title,
+    body,
+    signerName,
+    strokes,
+    witnessedBy,
+    signedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'signatures';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Signature> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('job_id')) {
+      context.handle(
+        _jobIdMeta,
+        jobId.isAcceptableOrUnknown(data['job_id']!, _jobIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jobIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('signer_name')) {
+      context.handle(
+        _signerNameMeta,
+        signerName.isAcceptableOrUnknown(data['signer_name']!, _signerNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_signerNameMeta);
+    }
+    if (data.containsKey('strokes')) {
+      context.handle(
+        _strokesMeta,
+        strokes.isAcceptableOrUnknown(data['strokes']!, _strokesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_strokesMeta);
+    }
+    if (data.containsKey('witnessed_by')) {
+      context.handle(
+        _witnessedByMeta,
+        witnessedBy.isAcceptableOrUnknown(
+          data['witnessed_by']!,
+          _witnessedByMeta,
+        ),
+      );
+    }
+    if (data.containsKey('signed_at')) {
+      context.handle(
+        _signedAtMeta,
+        signedAt.isAcceptableOrUnknown(data['signed_at']!, _signedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_signedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Signature map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Signature(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      jobId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}job_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      signerName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}signer_name'],
+      )!,
+      strokes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}strokes'],
+      )!,
+      witnessedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}witnessed_by'],
+      ),
+      signedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}signed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SignaturesTable createAlias(String alias) {
+    return $SignaturesTable(attachedDatabase, alias);
+  }
+}
+
+class Signature extends DataClass implements Insertable<Signature> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String syncStatus;
+  final String jobId;
+  final String kind;
+  final String title;
+  final String body;
+  final String signerName;
+  final String strokes;
+  final String? witnessedBy;
+  final DateTime signedAt;
+  const Signature({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
+    required this.jobId,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.signerName,
+    required this.strokes,
+    this.witnessedBy,
+    required this.signedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_status'] = Variable<String>(syncStatus);
+    map['job_id'] = Variable<String>(jobId);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    map['signer_name'] = Variable<String>(signerName);
+    map['strokes'] = Variable<String>(strokes);
+    if (!nullToAbsent || witnessedBy != null) {
+      map['witnessed_by'] = Variable<String>(witnessedBy);
+    }
+    map['signed_at'] = Variable<DateTime>(signedAt);
+    return map;
+  }
+
+  SignaturesCompanion toCompanion(bool nullToAbsent) {
+    return SignaturesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
+      jobId: Value(jobId),
+      kind: Value(kind),
+      title: Value(title),
+      body: Value(body),
+      signerName: Value(signerName),
+      strokes: Value(strokes),
+      witnessedBy: witnessedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(witnessedBy),
+      signedAt: Value(signedAt),
+    );
+  }
+
+  factory Signature.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Signature(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      jobId: serializer.fromJson<String>(json['jobId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      signerName: serializer.fromJson<String>(json['signerName']),
+      strokes: serializer.fromJson<String>(json['strokes']),
+      witnessedBy: serializer.fromJson<String?>(json['witnessedBy']),
+      signedAt: serializer.fromJson<DateTime>(json['signedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'jobId': serializer.toJson<String>(jobId),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'signerName': serializer.toJson<String>(signerName),
+      'strokes': serializer.toJson<String>(strokes),
+      'witnessedBy': serializer.toJson<String?>(witnessedBy),
+      'signedAt': serializer.toJson<DateTime>(signedAt),
+    };
+  }
+
+  Signature copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? syncStatus,
+    String? jobId,
+    String? kind,
+    String? title,
+    String? body,
+    String? signerName,
+    String? strokes,
+    Value<String?> witnessedBy = const Value.absent(),
+    DateTime? signedAt,
+  }) => Signature(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    jobId: jobId ?? this.jobId,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    signerName: signerName ?? this.signerName,
+    strokes: strokes ?? this.strokes,
+    witnessedBy: witnessedBy.present ? witnessedBy.value : this.witnessedBy,
+    signedAt: signedAt ?? this.signedAt,
+  );
+  Signature copyWithCompanion(SignaturesCompanion data) {
+    return Signature(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      jobId: data.jobId.present ? data.jobId.value : this.jobId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      signerName: data.signerName.present
+          ? data.signerName.value
+          : this.signerName,
+      strokes: data.strokes.present ? data.strokes.value : this.strokes,
+      witnessedBy: data.witnessedBy.present
+          ? data.witnessedBy.value
+          : this.witnessedBy,
+      signedAt: data.signedAt.present ? data.signedAt.value : this.signedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Signature(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('jobId: $jobId, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('signerName: $signerName, ')
+          ..write('strokes: $strokes, ')
+          ..write('witnessedBy: $witnessedBy, ')
+          ..write('signedAt: $signedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    jobId,
+    kind,
+    title,
+    body,
+    signerName,
+    strokes,
+    witnessedBy,
+    signedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Signature &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
+          other.jobId == this.jobId &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.signerName == this.signerName &&
+          other.strokes == this.strokes &&
+          other.witnessedBy == this.witnessedBy &&
+          other.signedAt == this.signedAt);
+}
+
+class SignaturesCompanion extends UpdateCompanion<Signature> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> syncStatus;
+  final Value<String> jobId;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<String> signerName;
+  final Value<String> strokes;
+  final Value<String?> witnessedBy;
+  final Value<DateTime> signedAt;
+  final Value<int> rowid;
+  const SignaturesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.jobId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.signerName = const Value.absent(),
+    this.strokes = const Value.absent(),
+    this.witnessedBy = const Value.absent(),
+    this.signedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SignaturesCompanion.insert({
+    required String id,
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    required String jobId,
+    required String kind,
+    required String title,
+    required String body,
+    required String signerName,
+    required String strokes,
+    this.witnessedBy = const Value.absent(),
+    required DateTime signedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       jobId = Value(jobId),
+       kind = Value(kind),
+       title = Value(title),
+       body = Value(body),
+       signerName = Value(signerName),
+       strokes = Value(strokes),
+       signedAt = Value(signedAt);
+  static Insertable<Signature> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? syncStatus,
+    Expression<String>? jobId,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? signerName,
+    Expression<String>? strokes,
+    Expression<String>? witnessedBy,
+    Expression<DateTime>? signedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (jobId != null) 'job_id': jobId,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (signerName != null) 'signer_name': signerName,
+      if (strokes != null) 'strokes': strokes,
+      if (witnessedBy != null) 'witnessed_by': witnessedBy,
+      if (signedAt != null) 'signed_at': signedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SignaturesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? syncStatus,
+    Value<String>? jobId,
+    Value<String>? kind,
+    Value<String>? title,
+    Value<String>? body,
+    Value<String>? signerName,
+    Value<String>? strokes,
+    Value<String?>? witnessedBy,
+    Value<DateTime>? signedAt,
+    Value<int>? rowid,
+  }) {
+    return SignaturesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      jobId: jobId ?? this.jobId,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      signerName: signerName ?? this.signerName,
+      strokes: strokes ?? this.strokes,
+      witnessedBy: witnessedBy ?? this.witnessedBy,
+      signedAt: signedAt ?? this.signedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (jobId.present) {
+      map['job_id'] = Variable<String>(jobId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (signerName.present) {
+      map['signer_name'] = Variable<String>(signerName.value);
+    }
+    if (strokes.present) {
+      map['strokes'] = Variable<String>(strokes.value);
+    }
+    if (witnessedBy.present) {
+      map['witnessed_by'] = Variable<String>(witnessedBy.value);
+    }
+    if (signedAt.present) {
+      map['signed_at'] = Variable<DateTime>(signedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SignaturesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('jobId: $jobId, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('signerName: $signerName, ')
+          ..write('strokes: $strokes, ')
+          ..write('witnessedBy: $witnessedBy, ')
+          ..write('signedAt: $signedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8021,6 +9618,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CustomerSelectionsTable customerSelections =
       $CustomerSelectionsTable(this);
   late final $TimeEntriesTable timeEntries = $TimeEntriesTable(this);
+  late final $EquipmentLogsTable equipmentLogs = $EquipmentLogsTable(this);
+  late final $SignaturesTable signatures = $SignaturesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8035,6 +9634,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     affectedItems,
     customerSelections,
     timeEntries,
+    equipmentLogs,
+    signatures,
   ];
 }
 
@@ -8217,6 +9818,42 @@ final class $$JobsTableReferences
     final cache = $_typedResult.readTableOrNull(
       _customerSelectionsRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$EquipmentLogsTable, List<EquipmentLog>>
+  _equipmentLogsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.equipmentLogs,
+    aliasName: 'jobs__id__equipment_logs__job_id',
+  );
+
+  $$EquipmentLogsTableProcessedTableManager get equipmentLogsRefs {
+    final manager = $$EquipmentLogsTableTableManager(
+      $_db,
+      $_db.equipmentLogs,
+    ).filter((f) => f.jobId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_equipmentLogsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SignaturesTable, List<Signature>>
+  _signaturesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.signatures,
+    aliasName: 'jobs__id__signatures__job_id',
+  );
+
+  $$SignaturesTableProcessedTableManager get signaturesRefs {
+    final manager = $$SignaturesTableTableManager(
+      $_db,
+      $_db.signatures,
+    ).filter((f) => f.jobId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_signaturesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8522,6 +10159,56 @@ class $$JobsTableFilterComposer extends Composer<_$AppDatabase, $JobsTable> {
           }) => $$CustomerSelectionsTableFilterComposer(
             $db: $db,
             $table: $db.customerSelections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> equipmentLogsRefs(
+    Expression<bool> Function($$EquipmentLogsTableFilterComposer f) f,
+  ) {
+    final $$EquipmentLogsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.equipmentLogs,
+      getReferencedColumn: (t) => t.jobId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EquipmentLogsTableFilterComposer(
+            $db: $db,
+            $table: $db.equipmentLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> signaturesRefs(
+    Expression<bool> Function($$SignaturesTableFilterComposer f) f,
+  ) {
+    final $$SignaturesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.signatures,
+      getReferencedColumn: (t) => t.jobId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SignaturesTableFilterComposer(
+            $db: $db,
+            $table: $db.signatures,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8972,6 +10659,56 @@ class $$JobsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> equipmentLogsRefs<T extends Object>(
+    Expression<T> Function($$EquipmentLogsTableAnnotationComposer a) f,
+  ) {
+    final $$EquipmentLogsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.equipmentLogs,
+      getReferencedColumn: (t) => t.jobId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EquipmentLogsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.equipmentLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> signaturesRefs<T extends Object>(
+    Expression<T> Function($$SignaturesTableAnnotationComposer a) f,
+  ) {
+    final $$SignaturesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.signatures,
+      getReferencedColumn: (t) => t.jobId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SignaturesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.signatures,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$JobsTableTableManager
@@ -8994,6 +10731,8 @@ class $$JobsTableTableManager
             bool jobAssignmentsRefs,
             bool affectedItemsRefs,
             bool customerSelectionsRefs,
+            bool equipmentLogsRefs,
+            bool signaturesRefs,
           })
         > {
   $$JobsTableTableManager(_$AppDatabase db, $JobsTable table)
@@ -9155,6 +10894,8 @@ class $$JobsTableTableManager
                 jobAssignmentsRefs = false,
                 affectedItemsRefs = false,
                 customerSelectionsRefs = false,
+                equipmentLogsRefs = false,
+                signaturesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -9165,6 +10906,8 @@ class $$JobsTableTableManager
                     if (jobAssignmentsRefs) db.jobAssignments,
                     if (affectedItemsRefs) db.affectedItems,
                     if (customerSelectionsRefs) db.customerSelections,
+                    if (equipmentLogsRefs) db.equipmentLogs,
+                    if (signaturesRefs) db.signatures,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9277,6 +11020,44 @@ class $$JobsTableTableManager
                           referencedColumn: 'job_id',
                           typedResults: items,
                         ),
+                      if (equipmentLogsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Job,
+                          $JobsTable,
+                          EquipmentLog,
+                          $EquipmentLogsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$JobsTableReferences
+                              ._equipmentLogsRefsTable(db),
+                          managerFromTypedResult: (p0) => $$JobsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).equipmentLogsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'job_id',
+                          typedResults: items,
+                        ),
+                      if (signaturesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Job,
+                          $JobsTable,
+                          Signature,
+                          $SignaturesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$JobsTableReferences
+                              ._signaturesRefsTable(db),
+                          managerFromTypedResult: (p0) => $$JobsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).signaturesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'job_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -9304,6 +11085,8 @@ typedef $$JobsTableProcessedTableManager =
         bool jobAssignmentsRefs,
         bool affectedItemsRefs,
         bool customerSelectionsRefs,
+        bool equipmentLogsRefs,
+        bool signaturesRefs,
       })
     >;
 typedef $$RoomsTableCreateCompanionBuilder = RoomsCompanion Function({
@@ -13086,6 +14869,7 @@ typedef $$TimeEntriesTableCreateCompanionBuilder =
       required String userId,
       required DateTime clockInAt,
       Value<DateTime?> clockOutAt,
+      Value<String?> jobId,
       Value<bool> outTyped,
       Value<int> rowid,
     });
@@ -13099,6 +14883,7 @@ typedef $$TimeEntriesTableUpdateCompanionBuilder =
       Value<String> userId,
       Value<DateTime> clockInAt,
       Value<DateTime?> clockOutAt,
+      Value<String?> jobId,
       Value<bool> outTyped,
       Value<int> rowid,
     });
@@ -13149,6 +14934,11 @@ class $$TimeEntriesTableFilterComposer
 
   ColumnFilters<DateTime> get clockOutAt => $composableBuilder(
     column: $table.clockOutAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get jobId => $composableBuilder(
+    column: $table.jobId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13207,6 +14997,11 @@ class $$TimeEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get jobId => $composableBuilder(
+    column: $table.jobId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get outTyped => $composableBuilder(
     column: $table.outTyped,
     builder: (column) => ColumnOrderings(column),
@@ -13249,6 +15044,9 @@ class $$TimeEntriesTableAnnotationComposer
     column: $table.clockOutAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get jobId =>
+      $composableBuilder(column: $table.jobId, builder: (column) => column);
 
   GeneratedColumn<bool> get outTyped =>
       $composableBuilder(column: $table.outTyped, builder: (column) => column);
@@ -13293,6 +15091,7 @@ class $$TimeEntriesTableTableManager
                 Value<String> userId = const Value.absent(),
                 Value<DateTime> clockInAt = const Value.absent(),
                 Value<DateTime?> clockOutAt = const Value.absent(),
+                Value<String?> jobId = const Value.absent(),
                 Value<bool> outTyped = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TimeEntriesCompanion(
@@ -13304,6 +15103,7 @@ class $$TimeEntriesTableTableManager
                 userId: userId,
                 clockInAt: clockInAt,
                 clockOutAt: clockOutAt,
+                jobId: jobId,
                 outTyped: outTyped,
                 rowid: rowid,
               ),
@@ -13317,6 +15117,7 @@ class $$TimeEntriesTableTableManager
                 required String userId,
                 required DateTime clockInAt,
                 Value<DateTime?> clockOutAt = const Value.absent(),
+                Value<String?> jobId = const Value.absent(),
                 Value<bool> outTyped = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TimeEntriesCompanion.insert(
@@ -13328,6 +15129,7 @@ class $$TimeEntriesTableTableManager
                 userId: userId,
                 clockInAt: clockInAt,
                 clockOutAt: clockOutAt,
+                jobId: jobId,
                 outTyped: outTyped,
                 rowid: rowid,
               ),
@@ -13362,6 +15164,969 @@ typedef $$TimeEntriesTableProcessedTableManager =
       TimeEntry,
       PrefetchHooks Function()
     >;
+typedef $$EquipmentLogsTableCreateCompanionBuilder =
+    EquipmentLogsCompanion Function({
+      required String id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> syncStatus,
+      required String jobId,
+      required String kind,
+      Value<String?> label,
+      Value<String?> roomName,
+      Value<String?> notes,
+      required DateTime placedAt,
+      Value<String?> placedBy,
+      Value<DateTime?> removedAt,
+      Value<String?> removedBy,
+      Value<int> rowid,
+    });
+typedef $$EquipmentLogsTableUpdateCompanionBuilder =
+    EquipmentLogsCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> syncStatus,
+      Value<String> jobId,
+      Value<String> kind,
+      Value<String?> label,
+      Value<String?> roomName,
+      Value<String?> notes,
+      Value<DateTime> placedAt,
+      Value<String?> placedBy,
+      Value<DateTime?> removedAt,
+      Value<String?> removedBy,
+      Value<int> rowid,
+    });
+
+final class $$EquipmentLogsTableReferences
+    extends BaseReferences<_$AppDatabase, $EquipmentLogsTable, EquipmentLog> {
+  $$EquipmentLogsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $JobsTable _jobIdTable(_$AppDatabase db) =>
+      db.jobs.createAlias('equipment_logs__job_id__jobs__id');
+
+  $$JobsTableProcessedTableManager get jobId {
+    final $_column = $_itemColumn<String>('job_id')!;
+
+    final manager = $$JobsTableTableManager(
+      $_db,
+      $_db.jobs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_jobIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$EquipmentLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $EquipmentLogsTable> {
+  $$EquipmentLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get roomName => $composableBuilder(
+    column: $table.roomName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get placedAt => $composableBuilder(
+    column: $table.placedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get placedBy => $composableBuilder(
+    column: $table.placedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get removedAt => $composableBuilder(
+    column: $table.removedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get removedBy => $composableBuilder(
+    column: $table.removedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$JobsTableFilterComposer get jobId {
+    final $$JobsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableFilterComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EquipmentLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EquipmentLogsTable> {
+  $$EquipmentLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get roomName => $composableBuilder(
+    column: $table.roomName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get placedAt => $composableBuilder(
+    column: $table.placedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get placedBy => $composableBuilder(
+    column: $table.placedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get removedAt => $composableBuilder(
+    column: $table.removedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get removedBy => $composableBuilder(
+    column: $table.removedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$JobsTableOrderingComposer get jobId {
+    final $$JobsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableOrderingComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EquipmentLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EquipmentLogsTable> {
+  $$EquipmentLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get roomName =>
+      $composableBuilder(column: $table.roomName, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get placedAt =>
+      $composableBuilder(column: $table.placedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get placedBy =>
+      $composableBuilder(column: $table.placedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get removedAt =>
+      $composableBuilder(column: $table.removedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get removedBy =>
+      $composableBuilder(column: $table.removedBy, builder: (column) => column);
+
+  $$JobsTableAnnotationComposer get jobId {
+    final $$JobsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EquipmentLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EquipmentLogsTable,
+          EquipmentLog,
+          $$EquipmentLogsTableFilterComposer,
+          $$EquipmentLogsTableOrderingComposer,
+          $$EquipmentLogsTableAnnotationComposer,
+          $$EquipmentLogsTableCreateCompanionBuilder,
+          $$EquipmentLogsTableUpdateCompanionBuilder,
+          (EquipmentLog, $$EquipmentLogsTableReferences),
+          EquipmentLog,
+          PrefetchHooks Function({bool jobId})
+        > {
+  $$EquipmentLogsTableTableManager(_$AppDatabase db, $EquipmentLogsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EquipmentLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EquipmentLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EquipmentLogsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<String> jobId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> roomName = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> placedAt = const Value.absent(),
+                Value<String?> placedBy = const Value.absent(),
+                Value<DateTime?> removedAt = const Value.absent(),
+                Value<String?> removedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EquipmentLogsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                jobId: jobId,
+                kind: kind,
+                label: label,
+                roomName: roomName,
+                notes: notes,
+                placedAt: placedAt,
+                placedBy: placedBy,
+                removedAt: removedAt,
+                removedBy: removedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                required String jobId,
+                required String kind,
+                Value<String?> label = const Value.absent(),
+                Value<String?> roomName = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                required DateTime placedAt,
+                Value<String?> placedBy = const Value.absent(),
+                Value<DateTime?> removedAt = const Value.absent(),
+                Value<String?> removedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EquipmentLogsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                jobId: jobId,
+                kind: kind,
+                label: label,
+                roomName: roomName,
+                notes: notes,
+                placedAt: placedAt,
+                placedBy: placedBy,
+                removedAt: removedAt,
+                removedBy: removedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EquipmentLogsTable, EquipmentLog>(table),
+                  $$EquipmentLogsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({jobId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (jobId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.jobId,
+                        referencedTable: $$EquipmentLogsTableReferences
+                            ._jobIdTable(db),
+                        referencedColumn: $$EquipmentLogsTableReferences
+                            ._jobIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$EquipmentLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EquipmentLogsTable,
+      EquipmentLog,
+      $$EquipmentLogsTableFilterComposer,
+      $$EquipmentLogsTableOrderingComposer,
+      $$EquipmentLogsTableAnnotationComposer,
+      $$EquipmentLogsTableCreateCompanionBuilder,
+      $$EquipmentLogsTableUpdateCompanionBuilder,
+      (EquipmentLog, $$EquipmentLogsTableReferences),
+      EquipmentLog,
+      PrefetchHooks Function({bool jobId})
+    >;
+typedef $$SignaturesTableCreateCompanionBuilder = SignaturesCompanion Function({
+  required String id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> syncStatus,
+  required String jobId,
+  required String kind,
+  required String title,
+  required String body,
+  required String signerName,
+  required String strokes,
+  Value<String?> witnessedBy,
+  required DateTime signedAt,
+  Value<int> rowid,
+});
+typedef $$SignaturesTableUpdateCompanionBuilder = SignaturesCompanion Function({
+  Value<String> id,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<String> syncStatus,
+  Value<String> jobId,
+  Value<String> kind,
+  Value<String> title,
+  Value<String> body,
+  Value<String> signerName,
+  Value<String> strokes,
+  Value<String?> witnessedBy,
+  Value<DateTime> signedAt,
+  Value<int> rowid,
+});
+
+final class $$SignaturesTableReferences
+    extends BaseReferences<_$AppDatabase, $SignaturesTable, Signature> {
+  $$SignaturesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $JobsTable _jobIdTable(_$AppDatabase db) =>
+      db.jobs.createAlias('signatures__job_id__jobs__id');
+
+  $$JobsTableProcessedTableManager get jobId {
+    final $_column = $_itemColumn<String>('job_id')!;
+
+    final manager = $$JobsTableTableManager(
+      $_db,
+      $_db.jobs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_jobIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SignaturesTableFilterComposer
+    extends Composer<_$AppDatabase, $SignaturesTable> {
+  $$SignaturesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get signerName => $composableBuilder(
+    column: $table.signerName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get strokes => $composableBuilder(
+    column: $table.strokes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get witnessedBy => $composableBuilder(
+    column: $table.witnessedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get signedAt => $composableBuilder(
+    column: $table.signedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$JobsTableFilterComposer get jobId {
+    final $$JobsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableFilterComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SignaturesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SignaturesTable> {
+  $$SignaturesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get signerName => $composableBuilder(
+    column: $table.signerName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get strokes => $composableBuilder(
+    column: $table.strokes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get witnessedBy => $composableBuilder(
+    column: $table.witnessedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get signedAt => $composableBuilder(
+    column: $table.signedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$JobsTableOrderingComposer get jobId {
+    final $$JobsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableOrderingComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SignaturesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SignaturesTable> {
+  $$SignaturesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get signerName => $composableBuilder(
+    column: $table.signerName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get strokes =>
+      $composableBuilder(column: $table.strokes, builder: (column) => column);
+
+  GeneratedColumn<String> get witnessedBy => $composableBuilder(
+    column: $table.witnessedBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get signedAt =>
+      $composableBuilder(column: $table.signedAt, builder: (column) => column);
+
+  $$JobsTableAnnotationComposer get jobId {
+    final $$JobsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SignaturesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SignaturesTable,
+          Signature,
+          $$SignaturesTableFilterComposer,
+          $$SignaturesTableOrderingComposer,
+          $$SignaturesTableAnnotationComposer,
+          $$SignaturesTableCreateCompanionBuilder,
+          $$SignaturesTableUpdateCompanionBuilder,
+          (Signature, $$SignaturesTableReferences),
+          Signature,
+          PrefetchHooks Function({bool jobId})
+        > {
+  $$SignaturesTableTableManager(_$AppDatabase db, $SignaturesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SignaturesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SignaturesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SignaturesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<String> jobId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String> signerName = const Value.absent(),
+                Value<String> strokes = const Value.absent(),
+                Value<String?> witnessedBy = const Value.absent(),
+                Value<DateTime> signedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SignaturesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                jobId: jobId,
+                kind: kind,
+                title: title,
+                body: body,
+                signerName: signerName,
+                strokes: strokes,
+                witnessedBy: witnessedBy,
+                signedAt: signedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                required String jobId,
+                required String kind,
+                required String title,
+                required String body,
+                required String signerName,
+                required String strokes,
+                Value<String?> witnessedBy = const Value.absent(),
+                required DateTime signedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SignaturesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                jobId: jobId,
+                kind: kind,
+                title: title,
+                body: body,
+                signerName: signerName,
+                strokes: strokes,
+                witnessedBy: witnessedBy,
+                signedAt: signedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SignaturesTable, Signature>(table),
+                  $$SignaturesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({jobId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (jobId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.jobId,
+                        referencedTable: $$SignaturesTableReferences
+                            ._jobIdTable(db),
+                        referencedColumn: $$SignaturesTableReferences
+                            ._jobIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SignaturesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SignaturesTable,
+      Signature,
+      $$SignaturesTableFilterComposer,
+      $$SignaturesTableOrderingComposer,
+      $$SignaturesTableAnnotationComposer,
+      $$SignaturesTableCreateCompanionBuilder,
+      $$SignaturesTableUpdateCompanionBuilder,
+      (Signature, $$SignaturesTableReferences),
+      Signature,
+      PrefetchHooks Function({bool jobId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13383,4 +16148,8 @@ class $AppDatabaseManager {
       $$CustomerSelectionsTableTableManager(_db, _db.customerSelections);
   $$TimeEntriesTableTableManager get timeEntries =>
       $$TimeEntriesTableTableManager(_db, _db.timeEntries);
+  $$EquipmentLogsTableTableManager get equipmentLogs =>
+      $$EquipmentLogsTableTableManager(_db, _db.equipmentLogs);
+  $$SignaturesTableTableManager get signatures =>
+      $$SignaturesTableTableManager(_db, _db.signatures);
 }

@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../jobs/job_picker.dart';
 import 'pay_period.dart';
 
 final _time = DateFormat('h:mm a');
@@ -63,7 +65,7 @@ class PeriodBar extends StatelessWidget {
 }
 
 /// Shifts grouped by week and day, newest week first.
-class ShiftList extends StatelessWidget {
+class ShiftList extends ConsumerWidget {
   const ShiftList({
     super.key,
     required this.schedule,
@@ -80,8 +82,9 @@ class ShiftList extends StatelessWidget {
   final void Function(Shift shift)? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final jobs = ref.watch(jobNamesProvider).value ?? const <String, String>{};
     final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     if (shifts.isEmpty) {
       return Padding(
@@ -93,12 +96,12 @@ class ShiftList extends StatelessWidget {
     return Column(
       children: [
         for (final week in schedule.weeksOf(period).reversed)
-          _week(theme, muted, week),
+          _week(theme, jobs, week),
       ],
     );
   }
 
-  Widget _week(ThemeData theme, TextStyle muted, DateTime week) {
+  Widget _week(ThemeData theme, Map<String, String> jobs, DateTime week) {
     final next = addDays(week, 7);
     final mine = [
       for (final s in shifts)
@@ -132,6 +135,7 @@ class ShiftList extends StatelessWidget {
                 '${formatTime(s.start)} – '
                     '${s.end == null ? 'now' : formatTime(s.end!)}'
                     '${s.end != null && dateOnly(s.end!) != s.day ? ' (next day)' : ''}',
+                if (s.jobId != null) jobs[s.jobId] ?? 'Unknown job',
                 if (s.endTyped) 'Forgot to check out, typed the time later',
                 if (s.edited) 'Changed by an owner',
                 if (s.sentLate)

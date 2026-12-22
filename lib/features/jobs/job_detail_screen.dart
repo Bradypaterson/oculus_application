@@ -7,14 +7,19 @@ import '../auth/auth_controller.dart';
 import '../checklists/checklist_repository.dart';
 import '../checklists/job_checklist_screen.dart';
 import '../consent/homeowner_consent.dart';
+import '../equipment/equipment_repository.dart';
+import '../equipment/job_equipment_screen.dart';
 import '../items/affected_item_repository.dart';
 import '../photos/job_photos_screen.dart';
 import '../photos/job_photos_section.dart';
+import '../report/job_report_screen.dart';
 import '../selections/job_selections_screen.dart';
 import '../selections/selection_repository.dart';
 import '../settings/preferences.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
+import '../signatures/signed_forms_card.dart';
+import '../time/job_labour_card.dart';
 import '../rooms/job_rooms_screen.dart';
 import '../rooms/room_repository.dart';
 import 'job_address.dart';
@@ -57,8 +62,8 @@ class JobDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final jobAsync = ref.watch(jobProvider(jobId));
-    final canManage =
-        ref.watch(authControllerProvider).user?.role.canManageJobs ?? false;
+    final role = ref.watch(authControllerProvider).user?.role;
+    final canManage = role?.canManageJobs ?? false;
     final settings =
         ref.watch(settingsProvider).value ?? CompanySettings.defaults();
 
@@ -193,6 +198,15 @@ class JobDetailScreen extends ConsumerWidget {
               ),
             ),
             IconButton(
+              tooltip: 'Job report',
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => JobReportScreen(jobId: job.id),
+                ),
+              ),
+            ),
+            IconButton(
               tooltip: 'Delete job',
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _delete(context, ref),
@@ -298,6 +312,8 @@ class JobDetailScreen extends ConsumerWidget {
           ),
           JobCrewSection(jobId: job.id),
           HomeownerConsentCard(job: job, canManage: canManage),
+          if (canManage) SignedFormsCard(job: job),
+          if (role?.canSeeHours ?? false) JobLabourCard(jobId: job.id),
           // Checklist
           Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -350,6 +366,26 @@ class JobDetailScreen extends ConsumerWidget {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => JobRoomsScreen(jobId: job.id),
+                ),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.air),
+              title: const Text('Equipment'),
+              subtitle: Text(() {
+                final all = ref.watch(jobEquipmentProvider(job.id)).value ??
+                    const <EquipmentLog>[];
+                if (all.isEmpty) return 'Air movers, dehumidifiers';
+                final out = all.where((e) => e.removedAt == null).length;
+                return out == 0 ? 'All picked up' : '$out on site';
+              }()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => JobEquipmentScreen(jobId: job.id),
                 ),
               ),
             ),

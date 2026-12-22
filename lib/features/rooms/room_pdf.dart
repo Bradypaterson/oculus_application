@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../data/database/app_database.dart';
+import '../report/pdf_text.dart';
 import 'room_geometry.dart';
 
 String _n(double v) => v.toStringAsFixed(1);
@@ -60,15 +61,10 @@ pw.Widget _planDrawing(RoomPlanModel plan) {
   );
 }
 
-/// A scope sheet for one job: every room with its plan and quantities, then totals.
-Future<void> shareJobRoomsPdf({
-  required Job job,
-  required List<Room> rooms,
-  required String companyName,
-}) async {
-  final doc = pw.Document();
-  final dateText = DateTime.now().toString().substring(0, 10);
-
+/// Every room with its plan and quantities, after a table of totals. Room notes
+/// are for staff only, so they are deliberately left out. Shared by the rooms
+/// PDF and the job report.
+List<pw.Widget> roomPdfContent(List<Room> rooms) {
   var totalFloor = 0.0, totalWall = 0.0, totalBase = 0.0, totalCut = 0.0;
   var totalCasing = 0.0;
   final blocks = <pw.Widget>[];
@@ -92,7 +88,7 @@ Future<void> shareJobRoomsPdf({
       totalCut += q.floodCutLf;
       totalCasing += q.casingLf;
       summaryRows.add([
-        r.name,
+        pdfText(r.name),
         _n(q.floorSf),
         _n(q.netWallSf),
         _n(q.baseboardLf),
@@ -151,7 +147,7 @@ Future<void> shareJobRoomsPdf({
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              '${r.name}  (${r.scanSource == 'lidar' ? 'LiDAR scan' : 'typed in'})',
+              '${pdfText(r.name)}  (${r.scanSource == 'lidar' ? 'LiDAR scan' : 'typed in'})',
               style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 6),
@@ -178,16 +174,72 @@ Future<void> shareJobRoomsPdf({
     );
   }
 
+  return [
+    if (summaryRows.isNotEmpty) ...[
+      pw.Text('Summary',
+          style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 6),
+      pw.TableHelper.fromTextArray(
+        headers: [
+          'Room',
+          'Floor sq ft',
+          'Wall sq ft',
+          'Baseboard lin ft',
+          'Casing lin ft',
+          'Flood cut lin ft',
+        ],
+        data: [
+          ...summaryRows,
+          [
+            'TOTAL',
+            _n(totalFloor),
+            _n(totalWall),
+            _n(totalBase),
+            totalCasing > 0 ? _n(totalCasing) : '-',
+            totalCut > 0 ? _n(totalCut) : '-',
+          ],
+        ],
+        headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
+        cellStyle: const pw.TextStyle(fontSize: 10),
+      ),
+      pw.SizedBox(height: 18),
+    ],
+    ...blocks,
+    if (totalCasing > 0)
+      pw.Text(
+        "Casing is for each room's side of the wall. Doors: both sides and "
+        'the top. Windows: all four sides. Open doorways are not in the '
+        'total.',
+        style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+      ),
+    pw.Text(
+      'Measurements come from a phone scan or typed-in sizes and should be '
+      'checked on site before use in a final estimate.',
+      style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+    ),
+  ];
+}
+
+/// A scope sheet for one job: just the rooms.
+Future<void> shareJobRoomsPdf({
+  required Job job,
+  required List<Room> rooms,
+  required String companyName,
+}) async {
+  final doc = pw.Document();
+  final dateText = DateTime.now().toString().substring(0, 10);
+
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.letter,
+      maxPages: 500, // the default stops at 20
       margin: const pw.EdgeInsets.all(36),
       header: (_) => pw.Container(
         margin: const pw.EdgeInsets.only(bottom: 12),
         child: pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Text(companyName.isEmpty ? 'Oculus' : companyName,
+            pw.Text(companyName.isEmpty ? 'Oculus' : pdfText(companyName),
                 style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.Text('Room measurements  $dateText',
                 style: const pw.TextStyle(fontSize: 10)),
@@ -200,54 +252,13 @@ Future<void> shareJobRoomsPdf({
             style: const pw.TextStyle(fontSize: 9)),
       ),
       build: (_) => [
-        pw.Text(job.clientName,
+        pw.Text(pdfText(job.clientName),
             style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-        pw.Text(job.propertyAddress),
+        pw.Text(pdfText(job.propertyAddress)),
         if (job.claimNumber != null && job.claimNumber!.isNotEmpty)
-          pw.Text('Claim: ${job.claimNumber}'),
+          pw.Text('Claim: ${pdfText(job.claimNumber!)}'),
         pw.SizedBox(height: 14),
-        if (summaryRows.isNotEmpty) ...[
-          pw.Text('Summary',
-              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 6),
-          pw.TableHelper.fromTextArray(
-            headers: [
-              'Room',
-              'Floor sq ft',
-              'Wall sq ft',
-              'Baseboard lin ft',
-              'Casing lin ft',
-              'Flood cut lin ft',
-            ],
-            data: [
-              ...summaryRows,
-              [
-                'TOTAL',
-                _n(totalFloor),
-                _n(totalWall),
-                _n(totalBase),
-                totalCasing > 0 ? _n(totalCasing) : '-',
-                totalCut > 0 ? _n(totalCut) : '-',
-              ],
-            ],
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
-            cellStyle: const pw.TextStyle(fontSize: 10),
-          ),
-          pw.SizedBox(height: 18),
-        ],
-        ...blocks,
-        if (totalCasing > 0)
-          pw.Text(
-            "Casing is for each room's side of the wall. Doors: both sides and "
-            'the top. Windows: all four sides. Open doorways are not in the '
-            'total.',
-            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
-          ),
-        pw.Text(
-          'Measurements come from a phone scan or typed-in sizes and should be '
-          'checked on site before use in a final estimate.',
-          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
-        ),
+        ...roomPdfContent(rooms),
       ],
     ),
   );

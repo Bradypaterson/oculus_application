@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../auth/auth_controller.dart';
+import '../jobs/job_picker.dart';
 import '../notifications/job_alerts.dart';
 import '../sync/sync_controller.dart';
 import 'my_hours_screen.dart';
@@ -72,10 +73,29 @@ class _TimeClockCardState extends ConsumerState<TimeClockCard> {
     if (mounted) unawaited(ref.read(syncControllerProvider.notifier).syncNow());
   }
 
+  Future<JobChoice?> _pickJob() => showJobPicker(
+        context,
+        title: 'Which job are you on?',
+        noJob: (title: 'No job', subtitle: 'Shop, driving, office'),
+      );
+
   Future<void> _checkIn() => _run(() async {
         final user = ref.read(authControllerProvider).user;
+        final repo = ref.read(timeRepositoryProvider);
         if (user == null) return;
-        await ref.read(timeRepositoryProvider).checkIn(user.id);
+        final choice = await _pickJob();
+        if (choice == null) return;
+        await repo.checkIn(user.id, jobId: choice.job?.id);
+        _syncSoon();
+      });
+
+  Future<void> _switch(Shift shift) => _run(() async {
+        final user = ref.read(authControllerProvider).user;
+        final repo = ref.read(timeRepositoryProvider);
+        if (user == null) return;
+        final choice = await _pickJob();
+        if (choice == null || choice.job?.id == shift.jobId) return;
+        await repo.switchJob(user.id, shift.id, choice.job?.id);
         _syncSoon();
       });
 
@@ -159,7 +179,10 @@ class _TimeClockCardState extends ConsumerState<TimeClockCard> {
           : DateFormat('EEE, MMM d, h:mm a').format(shift.start);
       title = 'Checked in • '
           '${formatMinutes(now.difference(shift.start).inMinutes)}';
-      detail = 'Since $since';
+      final job = shift.jobId == null
+          ? 'No job'
+          : ref.watch(jobNamesProvider).value?[shift.jobId] ?? 'Job';
+      detail = '$job • since $since';
     }
 
     return Card(
@@ -186,6 +209,19 @@ class _TimeClockCardState extends ConsumerState<TimeClockCard> {
                   children: [
                     Text(title, style: theme.textTheme.titleMedium),
                     Text(detail, style: theme.textTheme.bodySmall),
+                    // After a forgotten check-out, that comes first.
+                    if (shift != null &&
+                        DateTime.now().difference(shift.start) <= _forgotAfter)
+                      InkWell(
+                        onTap: _busy ? null : () => _switch(shift),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 2),
+                          child: Text(
+                            'Switch job',
+                            style: TextStyle(color: theme.colorScheme.primary),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

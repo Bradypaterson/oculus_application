@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../auth/auth_controller.dart';
+import '../jobs/job_picker.dart';
 import 'hours_repository.dart';
 import 'pay_period.dart';
 import 'time_repository.dart';
@@ -60,6 +61,7 @@ class _PersonHoursScreenState extends ConsumerState<PersonHoursScreen> {
           userId: person.id,
           start: result.start!,
           end: result.end,
+          jobId: result.jobId,
         ));
   }
 
@@ -199,17 +201,19 @@ class _PersonHoursScreenState extends ConsumerState<PersonHoursScreen> {
 }
 
 class _ShiftEdit {
-  const _ShiftEdit.save(this.start, this.end) : delete = false;
+  const _ShiftEdit.save(this.start, this.end, this.jobId) : delete = false;
   const _ShiftEdit.delete()
       : start = null,
         end = null,
+        jobId = null,
         delete = true;
   final DateTime? start;
   final DateTime? end;
+  final String? jobId;
   final bool delete;
 }
 
-class _ShiftDialog extends StatefulWidget {
+class _ShiftDialog extends ConsumerStatefulWidget {
   const _ShiftDialog({
     required this.name,
     required this.shift,
@@ -221,10 +225,11 @@ class _ShiftDialog extends StatefulWidget {
   final DateTime initialDay;
 
   @override
-  State<_ShiftDialog> createState() => _ShiftDialogState();
+  ConsumerState<_ShiftDialog> createState() => _ShiftDialogState();
 }
 
-class _ShiftDialogState extends State<_ShiftDialog> {
+class _ShiftDialogState extends ConsumerState<_ShiftDialog> {
+  late String? _jobId = widget.shift?.jobId;
   late DateTime _day = widget.shift?.day ?? widget.initialDay;
   late TimeOfDay _start = widget.shift == null
       ? const TimeOfDay(hour: 8, minute: 0)
@@ -280,7 +285,7 @@ class _ShiftDialogState extends State<_ShiftDialog> {
       setState(() => _error = "A shift can't be longer than 24 hours.");
       return;
     }
-    Navigator.pop(context, _ShiftEdit.save(start, end));
+    Navigator.pop(context, _ShiftEdit.save(start, end, _jobId));
   }
 
   Future<void> _delete() async {
@@ -351,6 +356,22 @@ class _ShiftDialogState extends State<_ShiftDialog> {
                   _endChanged = true;
                 });
               }
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Job'),
+            subtitle: Text(_jobId == null
+                ? 'No job'
+                : ref.watch(jobNamesProvider).value?[_jobId] ?? 'Unknown job'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final choice = await showJobPicker(
+                context,
+                title: 'Which job was it?',
+                noJob: (title: 'No job', subtitle: 'Shop, driving, office'),
+              );
+              if (choice != null) setState(() => _jobId = choice.job?.id);
             },
           ),
           if (_error != null)

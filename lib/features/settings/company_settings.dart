@@ -102,12 +102,54 @@ class TemplateItem {
       );
 }
 
+/// What homeowners agree to before scans and voice notes, unless the owner
+/// writes their own.
+const defaultConsentText =
+    'I have been told that this company will do the following in my home, and I '
+    'agree to it:\n\n'
+    '•  Take photos\n'
+    '•  Scan rooms with a phone\n'
+    '•  Record spoken notes by its staff, which are turned into text on the '
+    'phone. The recording is not kept.';
+
+/// The wording customers sign.
+class FormTexts {
+  const FormTexts({
+    this.workAuthorization = '',
+    this.consent = defaultConsentText,
+  });
+
+  /// Blank until the owner adds their own: it is a contract, so the app doesn't
+  /// make one up.
+  final String workAuthorization;
+  final String consent;
+
+  FormTexts copyWith({String? workAuthorization, String? consent}) => FormTexts(
+        workAuthorization: workAuthorization ?? this.workAuthorization,
+        consent: consent ?? this.consent,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'work_authorization': workAuthorization,
+        // Left out when it is ours, so improving ours reaches everyone.
+        if (consent != defaultConsentText) 'consent': consent,
+      };
+
+  factory FormTexts.fromJson(Object? j) => j is! Map
+      ? const FormTexts()
+      : FormTexts(
+          workAuthorization: (j['work_authorization'] as String?) ?? '',
+          consent: (j['consent'] as String?) ?? defaultConsentText,
+        );
+}
+
 class CompanySettings {
   const CompanySettings({
     required this.jobCategories,
     required this.workTypes,
     required this.checklists,
     required this.pay,
+    this.forms = const FormTexts(),
   });
 
   /// Residential / Industrial by default.
@@ -121,6 +163,9 @@ class CompanySettings {
 
   /// Pay periods and the check-out reminder.
   final PaySchedule pay;
+
+  /// The wording customers sign.
+  final FormTexts forms;
 
   ListOption? categoryById(String id) {
     for (final o in jobCategories) {
@@ -154,12 +199,14 @@ class CompanySettings {
     List<ListOption>? workTypes,
     Map<String, List<TemplateItem>>? checklists,
     PaySchedule? pay,
+    FormTexts? forms,
   }) =>
       CompanySettings(
         jobCategories: jobCategories ?? this.jobCategories,
         workTypes: workTypes ?? this.workTypes,
         checklists: checklists ?? this.checklists,
         pay: pay ?? this.pay,
+        forms: forms ?? this.forms,
       );
 
   Map<String, dynamic> toJson() => {
@@ -170,6 +217,7 @@ class CompanySettings {
             e.key: [for (final i in e.value) i.toJson()],
         },
         'pay': pay.toJson(),
+        'forms': forms.toJson(),
       };
 
   factory CompanySettings.fromJson(Map<String, dynamic> j) {
@@ -201,6 +249,7 @@ class CompanySettings {
       workTypes: options(j['work_types'], d.workTypes),
       checklists: raw is Map ? checks : d.checklists,
       pay: PaySchedule.fromJson(j['pay']),
+      forms: FormTexts.fromJson(j['forms']),
     );
   }
 

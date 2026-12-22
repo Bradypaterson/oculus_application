@@ -15,6 +15,8 @@ part 'app_database.g.dart';
   AffectedItems,
   CustomerSelections,
   TimeEntries,
+  EquipmentLogs,
+  Signatures,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'oculus'));
@@ -29,14 +31,17 @@ class AppDatabase extends _$AppDatabase {
   /// 8 = labeled addresses + weather on jobs, affected items, selections
   /// 9 = homeowner consent on jobs, room notes
   /// 10 = check in / check out
+  /// 11 = equipment, signatures, job on check-ins
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// Removes every row from every table. Used when a different company signs
   /// in on this device. Children first, because of foreign keys.
   Future<void> wipeAll() async {
     await transaction(() async {
       await delete(timeEntries).go();
+      await delete(equipmentLogs).go();
+      await delete(signatures).go();
       await delete(checklistItems).go();
       await delete(photos).go();
       await delete(affectedItems).go();
@@ -110,6 +115,12 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 10) {
             await m.createTable(timeEntries);
+          }
+          if (from < 11) {
+            // Older than 10: the table was just made above, job column included.
+            if (from >= 10) await m.addColumn(timeEntries, timeEntries.jobId);
+            await m.createTable(equipmentLogs);
+            await m.createTable(signatures);
           }
         },
         beforeOpen: (details) async {

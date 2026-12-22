@@ -127,10 +127,11 @@ class SettingsController extends AsyncNotifier<CompanySettings> {
   }
 
   Future<void> resetToDefaults() async {
-    final pay = state.value?.pay;
-    // Resetting the lists must not move anyone's pay period.
-    if (pay != null) {
-      await save(CompanySettings.defaults().copyWith(pay: pay));
+    final now = state.value;
+    // Resetting the lists must not touch pay periods or signed wording.
+    if (now != null) {
+      await save(CompanySettings.defaults()
+          .copyWith(pay: now.pay, forms: now.forms));
       return;
     }
     final user = ref.read(authControllerProvider).user!;

@@ -102,8 +102,16 @@ class SyncService {
           ..where((t) => t.syncStatus.isNotValue('synced')))
         .get();
     final time = await _waitingTime();
+    final equipment = await (_db.select(_db.equipmentLogs)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    final signed = await (_db.select(_db.signatures)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
     return jobs.length +
         time.length +
+        equipment.length +
+        signed.length +
         affected.length +
         selections.length +
         crew.length +
@@ -124,11 +132,14 @@ class SyncService {
       }
     }
 
-    // Hours first: a problem with something else must never hold them up.
-    await guard(_pushTime);
     // Only owners and managers change jobs, crew or add checklist steps.
     // Everyone can push checklist ticks, photos and affected items.
+    // Each step is on its own, so a problem with one never holds up the rest.
     if (canManage) await guard(() => _pushJobs(companyId));
+    // After jobs: a shift can be on a job made on this phone.
+    await guard(_pushTime);
+    if (canManage) await guard(() => _pushSignatures(companyId));
+    await guard(() => _pushEquipment(companyId));
     if (canManage) await guard(() => _pushRooms(companyId));
     if (canManage) await guard(() => _pushSelections(companyId));
     await guard(() => _pushItems(companyId));
@@ -155,6 +166,7 @@ class SyncService {
           'p_in': _iso(r.clockInAt),
           'p_out': _iso(r.clockOutAt),
           'p_out_typed': r.outTyped,
+          'p_job': r.jobId,
         },
       );
       await _db.transaction(() async {
@@ -215,6 +227,7 @@ class SyncService {
               clockInAt: Value(_dt(m['clock_in_at'])!),
               clockOutAt: Value(_dt(m['clock_out_at'])),
               outTyped: Value(m['out_typed'] == true),
+              jobId: Value(m['job_id'] as String?),
               createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
               updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
               deletedAt: Value(_dt(m['deleted_at'])),
@@ -331,6 +344,122 @@ class SyncService {
               ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
             .write(const AffectedItemsCompanion(syncStatus: Value('synced')));
       }
+    }
+  }
+
+  Future<void> _pushEquipment(String companyId) async {
+    final rows = await (_db.select(_db.equipmentLogs)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('equipment_logs').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'kind': r.kind,
+            'label': r.label,
+            'room_name': r.roomName,
+            'notes': r.notes,
+            'placed_at': _iso(r.placedAt),
+            'placed_by': r.placedBy,
+            'removed_at': _iso(r.removedAt),
+            'removed_by': r.removedBy,
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.equipmentLogs)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const EquipmentLogsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _pushSignatures(String companyId) async {
+    final rows = await (_db.select(_db.signatures)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('signatures').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'kind': r.kind,
+            'title': r.title,
+            'body': r.body,
+            'signer_name': r.signerName,
+            'strokes': r.strokes,
+            'witnessed_by': r.witnessedBy,
+            'signed_at': _iso(r.signedAt),
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.signatures)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const SignaturesCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _applyEquipment(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.equipmentLogs)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.equipmentLogs).insertOnConflictUpdate(
+            EquipmentLogsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              kind: Value(m['kind'] as String),
+              label: Value(m['label'] as String?),
+              roomName: Value(m['room_name'] as String?),
+              notes: Value(m['notes'] as String?),
+              placedAt: Value(_dt(m['placed_at'])!),
+              placedBy: Value(m['placed_by'] as String?),
+              removedAt: Value(_dt(m['removed_at'])),
+              removedBy: Value(m['removed_by'] as String?),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+  }
+
+  Future<void> _applySignatures(List<Map<String, dynamic>> rows) async {
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.signatures)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.signatures).insertOnConflictUpdate(
+            SignaturesCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              kind: Value(m['kind'] as String),
+              title: Value(m['title'] as String),
+              body: Value(m['body'] as String),
+              signerName: Value(m['signer_name'] as String),
+              strokes: Value(m['strokes'] as String),
+              witnessedBy: Value(m['witnessed_by'] as String?),
+              signedAt: Value(_dt(m['signed_at'])!),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
     }
   }
 
@@ -521,6 +650,8 @@ class SyncService {
     await _pullTable('affected_items', companyId, _applyItems);
     await _pullTable('customer_selections', companyId, _applySelections);
     await _pullTable('photos', companyId, _applyPhotos);
+    await _pullTable('equipment_logs', companyId, _applyEquipment);
+    await _pullTable('signatures', companyId, _applySignatures);
     await _pullTable('job_assignments', companyId, _applyCrew);
     await _pullTable('checklist_items', companyId, _applyChecklist);
   }

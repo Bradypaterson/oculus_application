@@ -151,6 +151,7 @@ class Shift {
     this.endTyped = false,
     this.edited = false,
     this.sentAt,
+    this.jobId,
   });
 
   final String id;
@@ -170,6 +171,9 @@ class Shift {
 
   /// When the check-in reached the server, if known.
   final DateTime? sentAt;
+
+  /// The job they were on. Null for shop time, driving and so on.
+  final String? jobId;
 
   DateTime get day => dateOnly(start);
 

@@ -33,6 +33,7 @@ final myShiftsProvider = StreamProvider<List<Shift>>((ref) {
             start: r.clockInAt.toLocal(),
             end: r.clockOutAt?.toLocal(),
             endTyped: r.outTyped,
+            jobId: r.jobId,
           ),
       ]);
 });
@@ -66,7 +67,7 @@ class TimeRepository {
   final AppDatabase _db;
 
   /// Does nothing if already checked in.
-  Future<void> checkIn(String userId) => _db.transaction(() async {
+  Future<void> checkIn(String userId, {String? jobId}) => _db.transaction(() async {
         final open = await (_db.select(_db.timeEntries)
               ..where((t) =>
                   t.userId.equals(userId) &
@@ -80,8 +81,16 @@ class TimeRepository {
                 id: const Uuid().v4(),
                 userId: userId,
                 clockInAt: DateTime.now(),
+                jobId: Value(jobId),
               ),
             );
+      });
+
+  /// Ends the shift and starts one on another job at the same moment.
+  Future<void> switchJob(String userId, String shiftId, String? jobId) =>
+      _db.transaction(() async {
+        await checkOut(shiftId, DateTime.now());
+        await checkIn(userId, jobId: jobId);
       });
 
   /// [typed] means they forgot, and typed the time later.

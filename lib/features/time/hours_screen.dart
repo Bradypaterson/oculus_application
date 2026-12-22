@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
+import '../jobs/job_picker.dart';
+import 'hours_export.dart';
 import 'hours_repository.dart';
 import 'pay_period.dart';
 import 'person_hours_screen.dart';
@@ -29,8 +31,29 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
         ),
       );
 
+  Future<void> _export(List<PersonHours> people, PayPeriod period) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    final size = box?.size;
+    try {
+      await shareHours(
+        people: people,
+        jobNames: await ref.read(jobNamesProvider.future),
+        period: period,
+        // iPads need to know where to point the share sheet.
+        origin: size == null
+            ? null
+            : Rect.fromLTWH(size.width / 2, 80, 1, 1),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not export: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Kept loaded so the export has every job's name.
+    ref.watch(jobNamesProvider);
     final schedule = ref.watch(payScheduleProvider);
     final period = schedule.periodFor(_day);
     final hours = ref.watch(companyHoursProvider(period));
@@ -40,6 +63,13 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
       appBar: AppBar(
         title: const Text('Hours'),
         actions: [
+          IconButton(
+            tooltip: 'Export for payroll',
+            icon: const Icon(Icons.ios_share),
+            onPressed: people == null || people.isEmpty
+                ? null
+                : () => _export(people, period),
+          ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),

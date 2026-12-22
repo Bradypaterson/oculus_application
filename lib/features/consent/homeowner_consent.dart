@@ -5,10 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
 import '../jobs/job_repository.dart';
+import '../settings/company_settings.dart';
+import '../settings/settings_repository.dart';
+import '../signatures/sign_screen.dart';
+import '../signatures/signature_repository.dart';
 
 bool hasHomeownerConsent(Job job) => job.consentAt != null;
 
-/// True if the homeowner's consent is on record. If it isn't, asks for it now.
+/// True if the homeowner's consent is on record. If it isn't, asks them to sign
+/// now, or records that they agreed some other way.
 Future<bool> ensureHomeownerConsent(
   BuildContext context,
   WidgetRef ref,
@@ -19,84 +24,39 @@ Future<bool> ensureHomeownerConsent(
   final user = ref.read(authControllerProvider).user;
   if (user == null) return false;
 
-  final name = await showDialog<String>(
-    context: context,
-    builder: (_) => _ConsentDialog(clientName: job.clientName),
-  );
-  if (name == null) return false;
-  await repo.setConsent(job.id, agreedBy: name, recordedBy: user.displayName);
-  return true;
-}
+  final signatures = ref.read(signatureRepositoryProvider);
+  final body = ref.read(settingsProvider).value?.forms.consent ??
+      const FormTexts().consent;
 
-class _ConsentDialog extends StatefulWidget {
-  const _ConsentDialog({required this.clientName});
-  final String clientName;
-
-  @override
-  State<_ConsentDialog> createState() => _ConsentDialogState();
-}
-
-class _ConsentDialogState extends State<_ConsentDialog> {
-  late final _name = TextEditingController(text: widget.clientName);
-  bool _agreed = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canSave = _agreed && _name.text.trim().isNotEmpty;
-    return AlertDialog(
-      title: const Text('Homeowner consent'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Before scanning or recording, tell the homeowner that your '
-              'company will do the following in their home:\n\n'
-              '•  Take photos\n'
-              '•  Scan rooms with the phone\n'
-              '•  Record spoken notes, which are turned into text on this '
-              'phone. The recording is not kept.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Who agreed?',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _agreed,
-              onChanged: (v) => setState(() => _agreed = v ?? false),
-              title: const Text('They were told and they agreed'),
-            ),
-          ],
-        ),
+  final result = await Navigator.of(context).push<SignResult>(
+    MaterialPageRoute<SignResult>(
+      builder: (_) => SignScreen(
+        title: 'Homeowner consent',
+        body: body,
+        name: job.clientName,
+        allowUnsigned: true,
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed:
-              canSave ? () => Navigator.pop(context, _name.text.trim()) : null,
-          child: const Text('Save'),
-        ),
-      ],
+    ),
+  );
+  if (result == null) return false;
+  final strokes = result.strokes;
+  if (strokes != null) {
+    await signatures.add(
+      jobId: job.id,
+      kind: consentKind,
+      title: 'Homeowner consent',
+      body: body,
+      signerName: result.name,
+      strokes: strokes.toJson(),
+      witnessedBy: user.displayName,
     );
   }
+  await repo.setConsent(
+    job.id,
+    agreedBy: result.name,
+    recordedBy: user.displayName,
+  );
+  return true;
 }
 
 /// Shows on the job whether the homeowner agreed, who recorded it and when.

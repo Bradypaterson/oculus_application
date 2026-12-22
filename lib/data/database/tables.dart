@@ -175,8 +175,42 @@ class TimeEntries extends Table with SyncColumns {
   DateTimeColumn get clockInAt => dateTime()();
   // Null while still checked in.
   DateTimeColumn get clockOutAt => dateTime().nullable()();
+  // The job they were on, or null (added in schema v11). Not a foreign key, so
+  // hours never depend on the job being on this phone.
+  TextColumn get jobId => text().nullable()();
   // Forgot to check out and typed the time later.
   BoolColumn get outTyped => boolean().withDefault(const Constant(false))();
+}
+
+/// Drying equipment at a job, one row per unit (added in schema v11).
+class EquipmentLogs extends Table with SyncColumns {
+  TextColumn get jobId => text().references(Jobs, #id)();
+  // air_mover, dehumidifier, ... (see features/equipment)
+  TextColumn get kind => text()();
+  // Serial or unit number
+  TextColumn get label => text().nullable()();
+  TextColumn get roomName => text().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get placedAt => dateTime()();
+  TextColumn get placedBy => text().nullable()();
+  // Null while still on site.
+  DateTimeColumn get removedAt => dateTime().nullable()();
+  TextColumn get removedBy => text().nullable()();
+}
+
+/// Forms signed on the phone (added in schema v11). Never edited after signing.
+class Signatures extends Table with SyncColumns {
+  TextColumn get jobId => text().references(Jobs, #id)();
+  // consent | work_authorization
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+  // The exact wording that was signed
+  TextColumn get body => text()();
+  TextColumn get signerName => text()();
+  // The drawn signature (see features/signatures/signature_strokes.dart)
+  TextColumn get strokes => text()();
+  TextColumn get witnessedBy => text().nullable()();
+  DateTimeColumn get signedAt => dateTime()();
 }
 
 /// Outbound changes waiting to be pushed to the cloud, in order.

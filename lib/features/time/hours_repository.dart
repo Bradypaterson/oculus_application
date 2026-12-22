@@ -90,32 +90,14 @@ class HoursRepository {
           if (page.length < _page) break;
         }
 
-        final rateRows = await _client
-            .from('pay_rates')
-            .select('user_id, hourly_rate, effective_from')
-            .eq('company_id', companyId);
+        final rates = await _rates(companyId);
 
         final shifts = <String, List<Shift>>{};
         final names = <String, String>{};
         for (final r in rows) {
           final userId = r['user_id'] as String;
           names[userId] = r['display_name'] as String;
-          shifts.putIfAbsent(userId, () => []).add(Shift(
-                id: r['id'] as String,
-                userId: userId,
-                start: _time(r['clock_in_at'])!,
-                end: _time(r['clock_out_at']),
-                endTyped: r['out_typed'] == true,
-                edited: r['edited_by'] != null,
-                sentAt: _time(r['received_at']),
-              ));
-        }
-        final rates = <String, List<PayRate>>{};
-        for (final r in rateRows) {
-          rates.putIfAbsent(r['user_id'] as String, () => []).add(PayRate(
-                double.parse('${r['hourly_rate']}'),
-                DateTime.parse(r['effective_from'] as String),
-              ));
+          shifts.putIfAbsent(userId, () => []).add(_shift(r));
         }
 
         final people = <PersonHours>[
@@ -147,6 +129,70 @@ class HoursRepository {
         return people;
       });
 
+  /// Everyone who has worked on one job, with only their shifts on it.
+  Future<List<PersonHours>> loadJob(String companyId, String jobId) =>
+      _guard(() async {
+        final rows = <Map<String, dynamic>>[];
+        while (true) {
+          final page = await _client
+              .from('time_entries')
+              .select()
+              .eq('company_id', companyId)
+              .eq('job_id', jobId)
+              .isFilter('deleted_at', null)
+              .order('clock_in_at')
+              .order('id')
+              .range(rows.length, rows.length + _page - 1);
+          rows.addAll(page);
+          if (page.length < _page) break;
+        }
+        if (rows.isEmpty) return const <PersonHours>[];
+
+        final rates = await _rates(companyId);
+        final shifts = <String, List<Shift>>{};
+        final names = <String, String>{};
+        for (final r in rows) {
+          final userId = r['user_id'] as String;
+          names[userId] = r['display_name'] as String;
+          shifts.putIfAbsent(userId, () => []).add(_shift(r));
+        }
+        return [
+          for (final e in shifts.entries)
+            PersonHours(
+              id: e.key,
+              name: names[e.key]!,
+              shifts: e.value,
+              rates: rates[e.key] ?? const [],
+            ),
+        ]..sort((a, b) => b.minutes.compareTo(a.minutes));
+      });
+
+  Future<Map<String, List<PayRate>>> _rates(String companyId) async {
+    final rows = await _client
+        .from('pay_rates')
+        .select('user_id, hourly_rate, effective_from')
+        .eq('company_id', companyId);
+    final out = <String, List<PayRate>>{};
+    for (final r in rows) {
+      out.putIfAbsent(r['user_id'] as String, () => []).add(PayRate(
+            double.parse('${r['hourly_rate']}'),
+            DateTime.parse(r['effective_from'] as String),
+          ));
+    }
+    return out;
+  }
+
+  static Shift _shift(Map<String, dynamic> r) => Shift(
+        id: r['id'] as String,
+        userId: r['user_id'] as String,
+        start: _time(r['clock_in_at'])!,
+        end: _time(r['clock_out_at']),
+        endTyped: r['out_typed'] == true,
+        edited: r['edited_by'] != null,
+        sentAt: _time(r['received_at']),
+        jobId: r['job_id'] as String?,
+      );
+
   /// Adds a shift or corrects one. [end] may only be null for someone who is
   /// still checked in.
   Future<void> saveShift({
@@ -154,12 +200,14 @@ class HoursRepository {
     required String userId,
     required DateTime start,
     required DateTime? end,
+    required String? jobId,
   }) =>
       _guard(() => _client.rpc<void>('owner_save_time_entry', params: {
             'p_id': id,
             'p_user': userId,
             'p_in': start.toUtc().toIso8601String(),
             'p_out': end?.toUtc().toIso8601String(),
+            'p_job': jobId,
           }));
 
   Future<void> deleteShift(String id) => _guard(() =>
