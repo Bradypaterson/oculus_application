@@ -21,8 +21,9 @@ class JobPhotosSection extends ConsumerWidget {
     final photos = ref.watch(jobPhotosProvider(jobId)).value ?? const <Photo>[];
     final theme = Theme.of(context);
     final preview = photos.take(_previewCount).toList();
-    final unlabeled =
-        photos.where((p) => cleanRoom(p.roomName) == null).length;
+    final unlabeled = photos
+        .where((p) => !isAffectedPhoto(p) && cleanRoom(p.roomName) == null)
+        .length;
 
     return Card(
       child: Padding(

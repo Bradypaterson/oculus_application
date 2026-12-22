@@ -105,6 +105,42 @@ class AffectedItemRepository {
     return id;
   }
 
+  /// Turns a saved job photo into a new affected item that owns the photo.
+  /// Both changes happen together or not at all.
+  Future<void> createFromPhoto(
+    Photo photo, {
+    required String name,
+    required String category,
+    required String condition,
+    String? roomName,
+    String? notes,
+    String? recordedBy,
+  }) async {
+    await _db.transaction(() async {
+      final itemId = await save(
+        jobId: photo.jobId,
+        name: name,
+        category: category,
+        condition: condition,
+        quantity: 1,
+        roomName: roomName,
+        notes: notes,
+        recordedBy: recordedBy,
+      );
+      await (_db.update(_db.photos)..where((ph) => ph.id.equals(photo.id)))
+          .write(
+        PhotosCompanion(
+          itemId: Value(itemId),
+          category: const Value('damage'),
+          caption: Value(name),
+          roomName: Value(roomName),
+          updatedAt: Value(DateTime.now()),
+          syncStatus: const Value('pending'),
+        ),
+      );
+    });
+  }
+
   /// Removes the item and its photos. Owners and managers only.
   Future<void> softDelete(String id) async {
     final now = DateTime.now();

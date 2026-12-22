@@ -23,6 +23,15 @@ const Map<String, String> photoCategories = {
 
 String photoCategoryLabel(String id) => photoCategories[id] ?? id;
 
+/// True when the photo belongs to an affected item. These photos show in Photos
+/// under their own "Affected items" category as well as with their item.
+bool isAffectedPhoto(Photo photo) => photo.itemId != null;
+
+/// The category to show for a photo.
+String photoLabel(Photo photo) => isAffectedPhoto(photo)
+    ? 'Affected item'
+    : photoCategoryLabel(photo.category);
+
 /// Room names offered when none have been used on a job yet.
 const defaultRooms = [
   'Kitchen',
@@ -68,7 +77,7 @@ class PhotoStats {
 final photoStatsProvider = StreamProvider<Map<String, PhotoStats>>((ref) {
   final db = ref.watch(databaseProvider);
   final query = db.select(db.photos)
-    ..where((ph) => ph.deletedAt.isNull() & ph.itemId.isNull())
+    ..where((ph) => ph.deletedAt.isNull())
     ..orderBy([(ph) => OrderingTerm.desc(ph.takenAt)]);
   return query.watch().map((rows) {
     final result = <String, PhotoStats>{};
@@ -76,7 +85,8 @@ final photoStatsProvider = StreamProvider<Map<String, PhotoStats>>((ref) {
       final cur = result[r.jobId] ?? const PhotoStats();
       result[r.jobId] = PhotoStats(
         total: cur.total + 1,
-        unlabeled: cur.unlabeled + (cleanRoom(r.roomName) == null ? 1 : 0),
+        unlabeled: cur.unlabeled +
+            (!isAffectedPhoto(r) && cleanRoom(r.roomName) == null ? 1 : 0),
         latest: cur.latest ?? r,
       );
     }
@@ -106,14 +116,12 @@ final photoRepositoryProvider = Provider<PhotoRepository>(
   (ref) => PhotoRepository(ref.watch(databaseProvider)),
 );
 
-/// Newest first, deleted photos hidden. Photos of affected items are not
-/// included; they show with their item.
+/// Newest first, deleted photos hidden. Includes photos of affected items.
 final jobPhotosProvider =
     StreamProvider.family<List<Photo>, String>((ref, jobId) {
   final db = ref.watch(databaseProvider);
   final query = db.select(db.photos)
-    ..where((ph) =>
-        ph.jobId.equals(jobId) & ph.deletedAt.isNull() & ph.itemId.isNull())
+    ..where((ph) => ph.jobId.equals(jobId) & ph.deletedAt.isNull())
     ..orderBy([(ph) => OrderingTerm.desc(ph.takenAt)]);
   return query.watch();
 });

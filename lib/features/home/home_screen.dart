@@ -9,11 +9,10 @@ import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_repository.dart';
-import '../auth/change_password_dialog.dart';
-import '../auth/user_role.dart';
 import '../checklists/checklist_jobs_screen.dart';
 import '../jobs/job_status.dart';
 import '../jobs/jobs_screen.dart';
+import '../moisture/moisture_logs_screen.dart';
 import '../photos/photos_hub_screen.dart';
 import '../rooms/room_scanner_hub_screen.dart';
 import '../selections/selections_hub_screen.dart';
@@ -41,7 +40,8 @@ final _tiles = <_Tile>[
       builder: () => const PhotosHubScreen()),
   _Tile('Selections', Icons.format_paint_outlined,
       builder: () => const SelectionsHubScreen()),
-  const _Tile('Moisture Logs', Icons.water_drop_outlined),
+  _Tile('Moisture Logs', Icons.water_drop_outlined,
+      builder: () => const MoistureLogsScreen()),
   _Tile('Room Scanner', Icons.square_foot,
       visibleTo: (u) => u.role.canManageJobs,
       builder: () => const RoomScannerHubScreen()),
@@ -57,7 +57,7 @@ final _tiles = <_Tile>[
   _Tile(
     'Settings',
     Icons.settings_outlined,
-    visibleTo: (u) => u.role.canEditSettings,
+    visibleTo: (u) => u.role.canEditSettings || u.isPlatformAdmin,
     builder: () => const SettingsScreen(),
   ),
   _Tile(
@@ -126,15 +126,6 @@ class HomeScreen extends ConsumerWidget {
         title: const Text('Oculus'),
         actions: [
           const SyncIndicator(),
-          if (user.role == UserRole.owner || user.isPlatformAdmin)
-            IconButton(
-              tooltip: 'Change password',
-              icon: const Icon(Icons.key_outlined),
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const ChangePasswordDialog(),
-              ),
-            ),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),

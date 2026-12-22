@@ -10,6 +10,40 @@ final jobWeatherProvider = Provider<JobWeather>(
   (ref) => JobWeather(ref.watch(databaseProvider)),
 );
 
+/// One outdoor weather reading.
+class WeatherReading {
+  const WeatherReading({
+    required this.tempC,
+    required this.humidity,
+    required this.dewPointC,
+    required this.at,
+    this.place,
+  });
+
+  final double tempC;
+  final double humidity;
+  final double dewPointC;
+  final DateTime at;
+  final String? place;
+}
+
+/// The outdoor weather at [address] right now, or null if the place can't be
+/// found. Throws when there is no connection or the service has a problem.
+Future<WeatherReading?> fetchWeather(String address) async {
+  final res = await sb.Supabase.instance.client.functions
+      .invoke('job-weather', body: {'address': address})
+      .timeout(const Duration(seconds: 25));
+  final d = res.data;
+  if (d is! Map || d['found'] != true) return null;
+  return WeatherReading(
+    tempC: (d['temp_c'] as num).toDouble(),
+    humidity: (d['humidity'] as num).toDouble(),
+    dewPointC: (d['dew_point_c'] as num).toDouble(),
+    at: DateTime.parse(d['at'] as String).toLocal(),
+    place: d['place'] as String?,
+  );
+}
+
 /// Records the outdoor weather once, when a job is created.
 ///
 /// The job-weather server function looks the place up and reads the weather.
@@ -23,11 +57,8 @@ class JobWeather {
   Future<void> recordFor(String jobId, String address) async {
     if (!backendConfigured) return;
     try {
-      final res = await sb.Supabase.instance.client.functions
-          .invoke('job-weather', body: {'address': address})
-          .timeout(const Duration(seconds: 25));
-      final d = res.data;
-      if (d is! Map || d['found'] != true) return;
+      final w = await fetchWeather(address);
+      if (w == null) return;
 
       final job = await (_db.select(_db.jobs)
             ..where((j) => j.id.equals(jobId)))
@@ -42,11 +73,11 @@ class JobWeather {
             ..where((j) => j.id.equals(jobId) & j.weatherAt.isNull()))
           .write(
         JobsCompanion(
-          weatherTempC: Value((d['temp_c'] as num).toDouble()),
-          weatherHumidity: Value((d['humidity'] as num).toDouble()),
-          weatherDewPointC: Value((d['dew_point_c'] as num).toDouble()),
-          weatherAt: Value(DateTime.parse(d['at'] as String).toLocal()),
-          weatherPlace: Value(d['place'] as String?),
+          weatherTempC: Value(w.tempC),
+          weatherHumidity: Value(w.humidity),
+          weatherDewPointC: Value(w.dewPointC),
+          weatherAt: Value(w.at),
+          weatherPlace: Value(w.place),
           updatedAt: Value(now.isAfter(floor) ? now : floor),
           syncStatus: const Value('pending'),
         ),
