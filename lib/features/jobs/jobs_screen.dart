@@ -14,7 +14,7 @@ import 'job_search.dart';
 import 'job_form_screen.dart';
 import 'job_list_view.dart';
 
-enum _JobsView { calendar, list }
+enum _JobsView { list, calendar }
 
 class JobsScreen extends ConsumerStatefulWidget {
   const JobsScreen({super.key, this.emergenciesOnly = false});
@@ -27,8 +27,7 @@ class JobsScreen extends ConsumerStatefulWidget {
 }
 
 class _JobsScreenState extends ConsumerState<JobsScreen> {
-  late _JobsView _view =
-      widget.emergenciesOnly ? _JobsView.list : _JobsView.calendar;
+  _JobsView _view = _JobsView.list;
   String _query = '';
 
   void _open(Job? job) {
@@ -67,14 +66,14 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
                 showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(
-                    value: _JobsView.calendar,
-                    icon: Icon(Icons.calendar_month),
-                    label: Text('Calendar'),
-                  ),
-                  ButtonSegment(
                     value: _JobsView.list,
                     icon: Icon(Icons.view_list),
                     label: Text('List'),
+                  ),
+                  ButtonSegment(
+                    value: _JobsView.calendar,
+                    icon: Icon(Icons.calendar_month),
+                    label: Text('Calendar'),
                   ),
                 ],
                 selected: {_view},

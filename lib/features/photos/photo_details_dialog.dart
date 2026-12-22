@@ -1,20 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../items/affected_item_repository.dart';
 import 'photo_repository.dart';
 
 class PhotoDetails {
-  const PhotoDetails({required this.category, this.room, this.notes});
+  const PhotoDetails({
+    required this.category,
+    this.room,
+    this.notes,
+    this.itemCondition,
+    this.itemName,
+    this.itemCategory,
+  });
   final String category;
   final String? room;
   final String? notes;
+
+  /// 'damaged' or 'non_salvageable' when the photo shows an affected item,
+  /// otherwise null. The two fields below only matter when this is set.
+  final String? itemCondition;
+  final String? itemName;
+  final String? itemCategory;
 }
 
 /// Asks for category, room and notes. Room and notes are both optional.
+/// With [offerAffectedItem] the photo can also be marked as an affected item.
 Future<PhotoDetails?> showPhotoDetailsDialog(
   BuildContext context, {
   required List<String> roomSuggestions,
   PhotoDetails? initial,
   String title = 'Photo details',
+  bool offerAffectedItem = false,
+  bool showCategory = true,
 }) {
   return showDialog<PhotoDetails>(
     context: context,
@@ -22,6 +39,8 @@ Future<PhotoDetails?> showPhotoDetailsDialog(
       title: title,
       suggestions: roomSuggestions,
       initial: initial,
+      offerAffectedItem: offerAffectedItem,
+      showCategory: showCategory,
     ),
   );
 }
@@ -31,11 +50,15 @@ class _PhotoDetailsDialog extends StatefulWidget {
     required this.title,
     required this.suggestions,
     this.initial,
+    required this.offerAffectedItem,
+    required this.showCategory,
   });
 
   final String title;
   final List<String> suggestions;
   final PhotoDetails? initial;
+  final bool offerAffectedItem;
+  final bool showCategory;
 
   @override
   State<_PhotoDetailsDialog> createState() => _PhotoDetailsDialogState();
@@ -47,11 +70,61 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
       TextEditingController(text: widget.initial?.notes ?? '');
   TextEditingController? _room;
 
+  /// Null means this is an ordinary photo.
+  String? _condition;
+  final _itemName = TextEditingController();
+  String _itemCategory = 'other';
+
   @override
   void dispose() {
     _notes.dispose();
+    _itemName.dispose();
     super.dispose();
   }
+
+  List<Widget> _affectedItemSection(BuildContext context) => [
+        Text('Affected item', style: Theme.of(context).textTheme.titleSmall),
+        for (final e in itemConditions.entries)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(e.value),
+            value: _condition == e.key,
+            // An item is one or the other: ticking one clears the other, and
+            // unticking makes this an ordinary photo again.
+            onChanged: (on) =>
+                setState(() => _condition = on == true ? e.key : null),
+          ),
+        if (_condition != null) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _itemName,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Item name (optional)',
+              hintText: 'Leather sofa, 55 inch TV...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: const ValueKey('item-category'),
+            initialValue: _itemCategory,
+            decoration: const InputDecoration(
+              labelText: 'Item category',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final e in itemCategories.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
+            ],
+            onChanged: (v) =>
+                setState(() => _itemCategory = v ?? _itemCategory),
+          ),
+        ],
+        const SizedBox(height: 12),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +133,7 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Autocomplete<String>(
               initialValue:
@@ -96,18 +170,22 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              decoration: const InputDecoration(
-                labelText: 'Category',
-                border: OutlineInputBorder(),
+            if (widget.offerAffectedItem) ..._affectedItemSection(context),
+            // An affected item has its own category, so only one is shown.
+            if (_condition == null && widget.showCategory)
+              DropdownButtonFormField<String>(
+                key: const ValueKey('photo-category'),
+                initialValue: _category,
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final e in photoCategories.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) => setState(() => _category = v ?? _category),
               ),
-              items: [
-                for (final e in photoCategories.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
-              ],
-              onChanged: (v) => setState(() => _category = v ?? _category),
-            ),
           ],
         ),
       ),
@@ -120,7 +198,10 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
           onPressed: () => Navigator.pop(
             context,
             PhotoDetails(
-              category: _category,
+              category: _condition == null ? _category : 'damage',
+              itemCondition: _condition,
+              itemName: _itemName.text.trim(),
+              itemCategory: _itemCategory,
               room: cleanRoom(_room?.text),
               notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
             ),

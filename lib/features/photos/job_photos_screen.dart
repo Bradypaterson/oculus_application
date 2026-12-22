@@ -13,7 +13,7 @@ import 'photo_image.dart';
 import 'photo_repository.dart';
 import 'photo_viewer_screen.dart';
 
-enum _Show { all, unlabeled, labeled }
+enum _Show { all, affected, unlabeled, labeled }
 
 enum _Sort {
   newest('Newest'),
@@ -25,7 +25,7 @@ enum _Sort {
 }
 
 /// Two tabs for one job: Photos and Affected items.
-/// Photos are split into Unlabeled (no room) and Labeled
+/// Photos are split into Affected items, Unlabeled (no room) and Labeled
 /// (grouped by room). Search as you type, sort, and filter by category.
 class JobPhotosScreen extends ConsumerStatefulWidget {
   const JobPhotosScreen({super.key, required this.jobId, this.initialTab = 0});
@@ -65,7 +65,10 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
   String? _category;
 
   bool _matches(Photo ph) {
-    if (_category != null && ph.category != _category) return false;
+    if (_category != null &&
+        (isAffectedPhoto(ph) || ph.category != _category)) {
+      return false;
+    }
     final words = _query
         .toLowerCase()
         .split(RegExp(r'\s+'))
@@ -74,11 +77,14 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
     final hay = [
       ph.caption,
       ph.roomName,
-      photoCategoryLabel(ph.category),
+      photoLabel(ph),
       ph.takenBy,
     ].whereType<String>().join(' ').toLowerCase();
     return words.every(hay.contains);
   }
+
+  /// Whether a section is on screen with the current choice.
+  bool _shows(_Show section) => _show == _Show.all || _show == section;
 
   int _compare(Photo a, Photo b) {
     switch (_sort) {
@@ -184,10 +190,12 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
         ref.watch(jobPhotosProvider(widget.jobId)).value ?? const <Photo>[];
 
     final filtered = all.where(_matches).toList()..sort(_compare);
+    final affected = filtered.where(isAffectedPhoto).toList();
+    final ordinary = filtered.where((p) => !isAffectedPhoto(p)).toList();
     final unlabeled =
-        filtered.where((p) => cleanRoom(p.roomName) == null).toList();
+        ordinary.where((p) => cleanRoom(p.roomName) == null).toList();
     final labeled =
-        filtered.where((p) => cleanRoom(p.roomName) != null).toList();
+        ordinary.where((p) => cleanRoom(p.roomName) != null).toList();
 
     // Labeled photos grouped by room (case-insensitive), rooms A-Z.
     final rooms = <String, List<Photo>>{};
@@ -201,8 +209,9 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
 
     // The order the photos appear on screen, used by the full-screen viewer.
     final ordered = <Photo>[
-      if (_show != _Show.labeled) ...unlabeled,
-      if (_show != _Show.unlabeled)
+      if (_shows(_Show.affected)) ...affected,
+      if (_shows(_Show.unlabeled)) ...unlabeled,
+      if (_shows(_Show.labeled))
         for (final k in roomKeys) ...rooms[k]!,
     ];
 
@@ -225,7 +234,7 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
       body: IndexedStack(
         index: _tabs.index,
         children: [
-          _photosTab(all, filtered, unlabeled, labeled, ordered, rooms,
+          _photosTab(all, filtered, affected, unlabeled, labeled, ordered, rooms,
               roomNames, roomKeys),
           AffectedItemsTab(jobId: widget.jobId),
         ],
@@ -251,6 +260,7 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
   Widget _photosTab(
     List<Photo> all,
     List<Photo> filtered,
+    List<Photo> affected,
     List<Photo> unlabeled,
     List<Photo> labeled,
     List<Photo> ordered,
@@ -282,6 +292,7 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
             children: [
               for (final (s, label) in [
                 (_Show.all, 'All (${filtered.length})'),
+                (_Show.affected, 'Affected items (${affected.length})'),
                 (_Show.unlabeled, 'Unlabeled (${unlabeled.length})'),
                 (_Show.labeled, 'Labeled (${labeled.length})'),
               ])
@@ -290,7 +301,11 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
                   child: ChoiceChip(
                     label: Text(label),
                     selected: _show == s,
-                    onSelected: (_) => setState(() => _show = s),
+                    onSelected: (_) => setState(() {
+                      _show = s;
+                      // The categories below are for ordinary photos.
+                      if (s == _Show.affected) _category = null;
+                    }),
                   ),
                 ),
             ],
@@ -327,8 +342,10 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
                   child: ChoiceChip(
                     label: Text(e.value),
                     selected: _category == e.key,
-                    onSelected: (_) => setState(
-                        () => _category = _category == e.key ? null : e.key),
+                    onSelected: (_) => setState(() {
+                      _category = _category == e.key ? null : e.key;
+                      if (_show == _Show.affected) _show = _Show.all;
+                    }),
                   ),
                 ),
             ],
@@ -341,11 +358,15 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
                   ? const Center(child: Text('No photos match.'))
                   : CustomScrollView(
                       slivers: [
-                        if (_show != _Show.labeled && unlabeled.isNotEmpty) ...[
+                        if (_shows(_Show.affected) && affected.isNotEmpty) ...[
+                          _header('Affected items (${affected.length})'),
+                          _grid(affected, ordered, showRoom: true),
+                        ],
+                        if (_shows(_Show.unlabeled) && unlabeled.isNotEmpty) ...[
                           _header('Unlabeled (${unlabeled.length})'),
                           _grid(unlabeled, ordered),
                         ],
-                        if (_show != _Show.unlabeled && labeled.isNotEmpty) ...[
+                        if (_shows(_Show.labeled) && labeled.isNotEmpty) ...[
                           _header('Labeled (${labeled.length})'),
                           for (final k in roomKeys) ...[
                             _header('${roomNames[k]} (${rooms[k]!.length})',

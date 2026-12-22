@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../auth/auth_controller.dart';
+import '../auth/change_password_dialog.dart';
 import '../jobs/job_status.dart';
 import 'company_settings.dart';
 import 'settings_repository.dart';
 
-/// OWNERS ONLY. Edit the company's lists: job types, work types, and the
+/// Your account (change password), then the company's lists.
+///
+/// The lists are OWNERS ONLY. Edit the company's lists: job types, work types, and the
 /// checklist steps for each work type. Changes apply to NEW jobs; existing jobs
 /// keep the checklist they already have.
 class SettingsScreen extends ConsumerWidget {
@@ -13,6 +17,17 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final canEditLists =
+        ref.watch(authControllerProvider).user?.role.canEditSettings ?? false;
+    if (!canEditLists) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Settings')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: const [_AccountCard()],
+        ),
+      );
+    }
     final settings = ref.watch(settingsProvider);
     return settings.when(
       loading: () => const Scaffold(
@@ -20,9 +35,47 @@ class SettingsScreen extends ConsumerWidget {
       ),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: const Text('Settings')),
-        body: Center(child: Text('$e')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [const _AccountCard(), Text('$e')],
+        ),
       ),
       data: (s) => _SettingsEditor(key: ObjectKey(s), initial: s),
+    );
+  }
+}
+
+/// Who is signed in, and changing their own password.
+class _AccountCard extends ConsumerWidget {
+  const _AccountCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authControllerProvider).user;
+    if (user == null) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.account_circle_outlined),
+              title: Text(user.displayName),
+              subtitle: Text('@${user.username}'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.key_outlined),
+              title: const Text('Change password'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => const ChangePasswordDialog(),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -314,6 +367,7 @@ class _SettingsEditorState extends ConsumerState<_SettingsEditor> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const _AccountCard(),
           Text(
             'Only owners can change these lists. Changes apply to new jobs. '
             'Jobs that already exist keep the checklist they have.',

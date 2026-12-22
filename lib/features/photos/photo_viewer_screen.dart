@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
+import '../items/affected_item_repository.dart';
 import 'photo_details_dialog.dart';
 import 'photo_image.dart';
 import 'photo_repository.dart';
@@ -34,6 +35,9 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     final result = await showPhotoDetailsDialog(
       context,
       title: 'Edit photo',
+      // A photo that already belongs to an item is changed on that item.
+      offerAffectedItem: !isAffectedPhoto(photo),
+      showCategory: !isAffectedPhoto(photo),
       roomSuggestions: ref.read(roomSuggestionsProvider(photo.jobId)),
       initial: PhotoDetails(
         category: photo.category,
@@ -41,14 +45,32 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
         notes: photo.caption,
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(photoRepositoryProvider);
-    await repo.updateDetails(
-      photo.id,
-      category: result.category,
-      roomName: result.room,
-      caption: result.notes,
-    );
+    final condition = result.itemCondition;
+    if (condition != null) {
+      final typed = result.itemName ?? '';
+      await ref.read(affectedItemRepositoryProvider).createFromPhoto(
+            photo,
+            name: typed.isEmpty ? 'Unnamed item' : typed,
+            category: result.itemCategory ?? 'other',
+            condition: condition,
+            roomName: result.room,
+            notes: result.notes,
+            recordedBy: ref.read(authControllerProvider).user?.displayName,
+          );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Added to Affected items')),
+      );
+    } else {
+      await repo.updateDetails(
+        photo.id,
+        category: result.category,
+        roomName: result.room,
+        caption: result.notes,
+      );
+    }
     final fresh = await repo.getById(photo.id);
     if (fresh != null && mounted) {
       setState(() => _photos[_photos.indexWhere((p) => p.id == photo.id)] = fresh);
@@ -89,7 +111,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
         ref.watch(authControllerProvider).user?.role.canManageJobs ?? false;
     final photo = _photos[_index];
     final info = [
-      photoCategoryLabel(photo.category),
+      photoLabel(photo),
       DateFormat('MMM d, h:mm a').format(photo.takenAt),
       if (photo.takenBy != null && photo.takenBy!.isNotEmpty) photo.takenBy!,
     ].join(' • ');
@@ -103,7 +125,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
         title: Text('${_index + 1} of ${_photos.length}'),
         actions: [
           IconButton(
-            tooltip: 'Edit room and notes',
+            tooltip: 'Edit photo',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => _edit(photo),
           ),
