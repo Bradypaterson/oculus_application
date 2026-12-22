@@ -167,6 +167,18 @@ class ChecklistItems extends Table with SyncColumns {
   TextColumn get proofPhotoId => text().nullable().references(Photos, #id)();
 }
 
+/// The signed-in person's own check-ins (added in schema v10). Other people's
+/// hours and all pay stay on the server.
+@DataClassName('TimeEntry')
+class TimeEntries extends Table with SyncColumns {
+  TextColumn get userId => text()();
+  DateTimeColumn get clockInAt => dateTime()();
+  // Null while still checked in.
+  DateTimeColumn get clockOutAt => dateTime().nullable()();
+  // Forgot to check out and typed the time later.
+  BoolColumn get outTyped => boolean().withDefault(const Constant(false))();
+}
+
 /// Outbound changes waiting to be pushed to the cloud, in order.
 class SyncQueue extends Table {
   IntColumn get id => integer().autoIncrement()();

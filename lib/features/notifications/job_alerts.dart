@@ -21,6 +21,9 @@ final alertsAllowedProvider = FutureProvider.autoDispose<bool>(
   (ref) => ref.watch(jobAlertsProvider).askPermission(),
 );
 
+/// What a tapped check-out reminder carries instead of a job id.
+const timeClockPayload = 'timeclock';
+
 /// Notifications made by the phone itself.
 ///
 /// REMINDERS are handed to the phone ahead of time, so they show even when the
@@ -264,6 +267,27 @@ class JobAlerts {
     return out.take(_maxReminders).toList();
   }
 
+  static final _checkoutId = _idFor('checkout');
+
+  /// Reminds this person to check out at [at]. Null takes the reminder away.
+  /// The phone shows it by itself, even with the app closed.
+  Future<void> setCheckoutReminder(DateTime? at) async {
+    try {
+      if (!await _init()) return;
+      await _plugin.cancel(id: _checkoutId);
+      if (at == null || !at.isAfter(DateTime.now())) return;
+      await _plugin.zonedSchedule(
+        id: _checkoutId,
+        title: "You're still checked in",
+        body: "Don't forget to check out at the end of your day.",
+        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+        notificationDetails: _details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: timeClockPayload,
+      );
+    } catch (_) {}
+  }
+
   /// Signing out: this person's reminders must not show to the next one.
   Future<void> clear() async {
     _lastPlan = null;
@@ -273,10 +297,10 @@ class JobAlerts {
     } catch (_) {}
   }
 
-  /// Removes only what hasn't been shown yet.
+  /// Removes only job reminders that haven't been shown yet.
   Future<void> _cancelWaiting() async {
     for (final p in await _plugin.pendingNotificationRequests()) {
-      await _plugin.cancel(id: p.id);
+      if (p.id != _checkoutId) await _plugin.cancel(id: p.id);
     }
   }
 

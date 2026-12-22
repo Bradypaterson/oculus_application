@@ -21,6 +21,7 @@ class Preferences {
     this.newJobs = true,
     this.assigned = true,
     this.reminders = true,
+    this.checkout = true,
     this.reminderMinutes = 60,
   });
 
@@ -36,12 +37,16 @@ class Preferences {
   final bool reminders;
   final int reminderMinutes;
 
+  /// "You're still checked in". Employees and managers only.
+  final bool checkout;
+
   Preferences copyWith({
     Units? units,
     bool? newJobs,
     bool? assigned,
     bool? reminders,
     int? reminderMinutes,
+    bool? checkout,
   }) =>
       Preferences(
         units: units ?? this.units,
@@ -49,6 +54,7 @@ class Preferences {
         assigned: assigned ?? this.assigned,
         reminders: reminders ?? this.reminders,
         reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+        checkout: checkout ?? this.checkout,
       );
 
   Map<String, dynamic> toJson() => {
@@ -58,6 +64,7 @@ class Preferences {
         'assigned': assigned,
         'reminders': reminders,
         'reminder_minutes': reminderMinutes,
+        'checkout': checkout,
       };
 
   factory Preferences.fromJson(Map<String, dynamic> m) {
@@ -70,6 +77,7 @@ class Preferences {
       newJobs: m['new_jobs'] != false,
       assigned: m['assigned'] != false,
       reminders: m['reminders'] != false,
+      checkout: m['checkout'] != false,
       reminderMinutes:
           minutes is int && reminderChoices.containsKey(minutes) ? minutes : 60,
     );

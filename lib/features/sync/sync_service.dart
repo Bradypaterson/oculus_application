@@ -41,6 +41,9 @@ class SyncService {
 
   static const _store = FlutterSecureStorage();
   bool _running = false;
+
+  /// Who is signed in. Hours belong to one person, not the whole company.
+  String _userId = '';
   SyncNews _news = SyncNews();
 
   /// True while a table downloads for the first time. Everything is "new" then,
@@ -59,12 +62,18 @@ class SyncService {
 
   /// Throws on the first failure so the screen can show it. Anything that did
   /// not get through stays marked pending and is retried next time.
-  Future<void> run({required String companyId, required bool canManage}) async {
+  Future<void> run({
+    required String companyId,
+    required String userId,
+    required bool canManage,
+  }) async {
     if (_running) return;
     _running = true;
+    _userId = userId;
     try {
       await _push(companyId, canManage);
       await _pull(companyId);
+      await _pullTime(companyId);
     } finally {
       _running = false;
     }
@@ -93,7 +102,9 @@ class SyncService {
     final selections = await (_db.select(_db.customerSelections)
           ..where((t) => t.syncStatus.isNotValue('synced')))
         .get();
+    final time = await _waitingTime();
     return jobs.length +
+        time.length +
         affected.length +
         selections.length +
         crew.length +
@@ -114,6 +125,8 @@ class SyncService {
       }
     }
 
+    // Hours first: a problem with something else must never hold them up.
+    await guard(_pushTime);
     // Only owners and managers change jobs, crew or add checklist steps.
     // Everyone can push checklist ticks, photos and affected items.
     if (canManage) await guard(() => _pushJobs(companyId));
@@ -126,6 +139,89 @@ class SyncService {
 
     if (firstError != null) throw firstError!;
   }
+
+  Future<List<TimeEntry>> _waitingTime() => (_db.select(_db.timeEntries)
+        ..where((t) =>
+            t.userId.equals(_userId) & t.syncStatus.isNotValue('synced')))
+      .get();
+
+  /// The server answers with what it holds, and that is what the phone keeps.
+  /// So if an owner corrected the shift meanwhile, the correction wins.
+  Future<void> _pushTime() async {
+    for (final r in await _waitingTime()) {
+      final saved = await _client.rpc<Map<String, dynamic>>(
+        'push_time_entry',
+        params: {
+          'p_id': r.id,
+          'p_in': _iso(r.clockInAt),
+          'p_out': _iso(r.clockOutAt),
+          'p_out_typed': r.outTyped,
+        },
+      );
+      await _db.transaction(() async {
+        final now = await (_db.select(_db.timeEntries)
+              ..where((t) => t.id.equals(r.id)))
+            .getSingleOrNull();
+        // Checked out while this was uploading: leave it for the next round.
+        if (now == null || now.clockOutAt != r.clockOutAt) return;
+        await _saveTime(saved);
+      });
+    }
+  }
+
+  Future<void> _pullTime(String companyId) async {
+    final key = syncCursorKey('time_entries_$_userId', companyId);
+    // Nothing here (new phone, or the data was cleared): start from the top.
+    final any = await (_db.select(_db.timeEntries)
+          ..where((t) => t.userId.equals(_userId))
+          ..limit(1))
+        .get();
+    var cursor = (any.isEmpty ? null : await _store.read(key: key)) ??
+        '1970-01-01T00:00:00.000Z';
+
+    while (true) {
+      final rows = await _client
+          .from('time_entries')
+          .select()
+          .eq('user_id', _userId)
+          .gte('updated_at', cursor)
+          .order('updated_at')
+          .order('id')
+          .limit(_pageSize);
+      if (rows.isEmpty) break;
+      await _db.transaction(() async {
+        for (final m in rows) {
+          final local = await (_db.select(_db.timeEntries)
+                ..where((t) => t.id.equals(m['id'] as String)))
+              .getSingleOrNull();
+          if (local != null && local.syncStatus != 'synced') continue;
+          await _saveTime(m);
+        }
+      });
+      final newest = DateTime.parse(rows.last['updated_at'] as String)
+          .toUtc()
+          .toIso8601String();
+      final advanced = DateTime.parse(newest).isAfter(DateTime.parse(cursor));
+      cursor = newest;
+      await _store.write(key: key, value: cursor);
+      if (rows.length < _pageSize || !advanced) break;
+    }
+  }
+
+  Future<void> _saveTime(Map<String, dynamic> m) =>
+      _db.into(_db.timeEntries).insertOnConflictUpdate(
+            TimeEntriesCompanion(
+              id: Value(m['id'] as String),
+              userId: Value(m['user_id'] as String),
+              clockInAt: Value(_dt(m['clock_in_at'])!),
+              clockOutAt: Value(_dt(m['clock_out_at'])),
+              outTyped: Value(m['out_typed'] == true),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
 
   Future<void> _pushJobs(String companyId) async {
     final rows = await (_db.select(_db.jobs)

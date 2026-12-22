@@ -127,6 +127,12 @@ class SettingsController extends AsyncNotifier<CompanySettings> {
   }
 
   Future<void> resetToDefaults() async {
+    final pay = state.value?.pay;
+    // Resetting the lists must not move anyone's pay period.
+    if (pay != null) {
+      await save(CompanySettings.defaults().copyWith(pay: pay));
+      return;
+    }
     final user = ref.read(authControllerProvider).user!;
     await ref.read(settingsRepositoryProvider).reset(user.companyId);
     state = AsyncData(CompanySettings.defaults());

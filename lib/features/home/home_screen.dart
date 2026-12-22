@@ -31,6 +31,9 @@ import '../settings/settings_screen.dart';
 import '../sync/sync_controller.dart';
 import '../sync/sync_indicator.dart';
 import '../sync/sync_service.dart';
+import '../time/hours_screen.dart';
+import '../time/my_hours_screen.dart';
+import '../time/time_clock_card.dart';
 import '../users/companies_screen.dart';
 import '../users/manage_users_screen.dart';
 
@@ -86,7 +89,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _alerts.attach((jobId) {
-        if (mounted) _open(JobDetailScreen(jobId: jobId));
+        if (!mounted) return;
+        _open(jobId == timeClockPayload
+            ? const MyHoursScreen()
+            : JobDetailScreen(jobId: jobId));
       });
     });
   }
@@ -184,6 +190,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 title: const Text('Settings'),
                 onTap: () =>
                     Navigator.pop(ctx, () => _open(const SettingsScreen())),
+              ),
+              ListTile(
+                leading: const Icon(Icons.schedule),
+                title: Text(user.role.canSeeHours ? 'Hours' : 'My hours'),
+                onTap: () => Navigator.pop(
+                  ctx,
+                  () => _open(user.role.canSeeHours
+                      ? const HoursScreen()
+                      : const MyHoursScreen()),
+                ),
               ),
               for (final a in _adminItems(user))
                 if (a.screen is! SettingsScreen)
@@ -450,6 +466,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         line2: 'Flooring, tile, paint',
         onTap: () => _open(const SelectionsHubScreen()),
       ),
+      if (user.role.canSeeHours)
+        _HomeTile(
+          title: 'Hours',
+          icon: Icons.schedule,
+          color: AppColors.yellow,
+          line1: 'Team hours',
+          line2: 'Pay periods and rates',
+          onTap: () => _open(const HoursScreen()),
+        ),
       if (user.role.canExportEstimates)
         _HomeTile(
           title: 'Estimates',
@@ -466,6 +491,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (user.role.canClockIn) const TimeClockCard(),
         if (emergencies > 0) ...[
           _EmergencyBanner(
             count: emergencies,

@@ -7,6 +7,7 @@ import '../auth/profile_screen.dart';
 import '../auth/user_avatar.dart';
 import '../jobs/job_status.dart';
 import 'company_settings.dart';
+import 'pay_settings_card.dart';
 import 'preference_cards.dart';
 import 'settings_repository.dart';
 
@@ -150,7 +151,8 @@ class _SettingsEditorState extends ConsumerState<_SettingsEditor> {
         title: const Text('Reset to defaults?'),
         content: const Text(
           'This replaces all your job types, work types and checklist steps '
-          'with the built-in defaults. Existing jobs keep their checklists.',
+          'with the built-in defaults. Existing jobs keep their checklists, '
+          'and pay periods stay the same.',
         ),
         actions: [
           TextButton(
@@ -387,6 +389,10 @@ class _SettingsEditorState extends ConsumerState<_SettingsEditor> {
           const _AccountCard(),
           const UnitsCard(),
           const NotificationsCard(),
+          PaySettingsCard(
+            schedule: _draft.pay,
+            onChanged: (v) => _change(_draft.copyWith(pay: v)),
+          ),
           Text('Company lists', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(

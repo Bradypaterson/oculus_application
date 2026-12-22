@@ -29,6 +29,12 @@ enum UserRole {
   /// Adding rooms to a job, by LiDAR scan or typed measurements.
   bool get canAddRooms => this == UserRole.owner;
 
+  /// Checking in and out of work.
+  bool get canClockIn => this != UserRole.owner;
+
+  /// Everyone's hours, hourly rates and pay.
+  bool get canSeeHours => this == UserRole.owner;
+
   /// Rate presets and estimate exports.
   bool get canEditRates => this != UserRole.employee;
   bool get canExportEstimates => this != UserRole.employee;

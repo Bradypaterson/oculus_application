@@ -65,6 +65,7 @@ class SyncController extends Notifier<SyncState> {
     try {
       await service.run(
         companyId: user.companyId,
+        userId: user.id,
         canManage: user.role.canManageJobs,
       );
     } catch (e) {

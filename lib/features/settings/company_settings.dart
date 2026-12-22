@@ -1,3 +1,5 @@
+import '../time/pay_period.dart';
+
 /// A company's editable lists: job types, work types and checklist templates.
 /// Built-in defaults live here. Owners can change them in Settings; their
 /// version is stored in Supabase (table company_settings) and cached on the
@@ -105,6 +107,7 @@ class CompanySettings {
     required this.jobCategories,
     required this.workTypes,
     required this.checklists,
+    required this.pay,
   });
 
   /// Residential / Industrial by default.
@@ -115,6 +118,9 @@ class CompanySettings {
 
   /// Checklist steps for each work type, keyed by work type id.
   final Map<String, List<TemplateItem>> checklists;
+
+  /// Pay periods and the check-out reminder.
+  final PaySchedule pay;
 
   ListOption? categoryById(String id) {
     for (final o in jobCategories) {
@@ -147,11 +153,13 @@ class CompanySettings {
     List<ListOption>? jobCategories,
     List<ListOption>? workTypes,
     Map<String, List<TemplateItem>>? checklists,
+    PaySchedule? pay,
   }) =>
       CompanySettings(
         jobCategories: jobCategories ?? this.jobCategories,
         workTypes: workTypes ?? this.workTypes,
         checklists: checklists ?? this.checklists,
+        pay: pay ?? this.pay,
       );
 
   Map<String, dynamic> toJson() => {
@@ -161,6 +169,7 @@ class CompanySettings {
           for (final e in checklists.entries)
             e.key: [for (final i in e.value) i.toJson()],
         },
+        'pay': pay.toJson(),
       };
 
   factory CompanySettings.fromJson(Map<String, dynamic> j) {
@@ -191,6 +200,7 @@ class CompanySettings {
       jobCategories: options(j['job_categories'], d.jobCategories),
       workTypes: options(j['work_types'], d.workTypes),
       checklists: raw is Map ? checks : d.checklists,
+      pay: PaySchedule.fromJson(j['pay']),
     );
   }
 
@@ -215,6 +225,7 @@ class CompanySettings {
           'build': _build(),
           'emergency': _emergency(),
         },
+        pay: PaySchedule(),
       );
 }
 

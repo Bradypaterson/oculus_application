@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/units.dart';
 import '../auth/auth_controller.dart';
 import '../notifications/job_alerts.dart';
+import '../time/time_repository.dart';
+import '../time/time_widgets.dart';
 import 'preferences.dart';
 
 /// Feet or metres, °C or °F. Saved as soon as it is tapped.
@@ -155,6 +157,13 @@ class _NotificationsCardState extends ConsumerState<NotificationsCard> {
               value: prefs.reminders,
               onChanged: (v) => _save(prefs.copyWith(reminders: v)),
             ),
+            if (user.role.canClockIn)
+              SwitchListTile(
+                title: const Text('Check-out reminder'),
+                subtitle: Text("At ${formatTimeOfDay(ref.watch(payScheduleProvider).checkoutMinutes)} if you're still checked in"),
+                value: prefs.checkout,
+                onChanged: (v) => _save(prefs.copyWith(checkout: v)),
+              ),
             if (prefs.reminders)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -162,7 +171,7 @@ class _NotificationsCardState extends ConsumerState<NotificationsCard> {
                   key: ValueKey(prefs.reminderMinutes),
                   initialValue: prefs.reminderMinutes,
                   decoration: const InputDecoration(
-                    labelText: 'Remind me',
+                    labelText: 'Remind me about upcoming jobs',
                     border: OutlineInputBorder(),
                   ),
                   items: [
