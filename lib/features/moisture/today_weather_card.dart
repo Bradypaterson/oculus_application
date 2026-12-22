@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,14 +9,41 @@ import '../jobs/job_weather.dart';
 
 /// What came back when asking for the weather here.
 class TodayWeather {
-  const TodayWeather({this.reading, this.message, this.needsSettings = false});
+  const TodayWeather({
+    this.reading,
+    this.city,
+    this.message,
+    this.needsSettings = false,
+  });
   final WeatherReading? reading;
+
+  /// The city the phone is in, or null if it couldn't be looked up.
+  final String? city;
 
   /// Why there is no reading.
   final String? message;
 
   /// Location was refused for good: only the phone's settings can allow it.
   final bool needsSettings;
+}
+
+/// The city at a point, using the phone's own address lookup. Null when it is
+/// unknown or takes too long: the weather is still worth showing without it.
+Future<String?> _cityAt(double latitude, double longitude) async {
+  try {
+    final places = await Geocoding()
+        .placemarkFromCoordinates(latitude, longitude)
+        .timeout(const Duration(seconds: 8));
+    for (final place in places) {
+      // Rural spots may have no city, so fall back to the wider area.
+      for (final name in [place.locality, place.subAdministrativeArea]) {
+        if (name != null && name.trim().isNotEmpty) return name.trim();
+      }
+    }
+  } catch (_) {
+    // Fall through.
+  }
+  return null;
 }
 
 /// Live weather where the phone is now. Only for showing on screen: it never
@@ -62,11 +90,13 @@ final todayWeatherProvider =
     );
   }
 
+  // Looked up at the same time as the weather, so it adds no waiting.
+  final cityLookup = _cityAt(here.latitude, here.longitude);
   try {
     final reading = await fetchWeatherAt(here.latitude, here.longitude);
     return reading == null
         ? const TodayWeather(message: 'No weather available for this location.')
-        : TodayWeather(reading: reading);
+        : TodayWeather(reading: reading, city: await cityLookup);
   } catch (_) {
     return const TodayWeather(
       message: "Couldn't get today's weather. Tap refresh to try again.",
@@ -108,7 +138,7 @@ class TodayWeatherCard extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        'Current location • '
+                        '${result.value?.city ?? 'Current location'} • '
                         '${DateFormat('EEE, MMM d, h:mm a').format(reading?.at ?? DateTime.now())}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -157,7 +187,7 @@ class TodayWeatherCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'MET Norway (CC BY 4.0)',
+                'Weather data: MET Norway (CC BY 4.0)',
                 style: theme.textTheme.labelSmall?.copyWith(color: onCard),
               ),
             ] else if (result.isLoading)
