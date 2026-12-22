@@ -98,6 +98,17 @@ class RoomPlanModel {
     return sum.abs() / 2;
   }
 
+  /// Every opening with a name: doors, then windows, then open doorways,
+  /// numbered in scan order. The screen and the PDF use the same names.
+  List<({String name, PlanOpening opening})> get namedOpenings {
+    const titles = {'door': 'Door', 'window': 'Window', 'opening': 'Opening'};
+    return [
+      for (final t in titles.entries)
+        for (final (i, o) in openings.where((o) => o.type == t.key).indexed)
+          (name: '${t.value} ${i + 1}', opening: o),
+    ];
+  }
+
   double get perimeterFt {
     var sum = 0.0;
     for (var i = 0; i < points.length; i++) {
@@ -194,6 +205,10 @@ class RoomQuantities {
     required this.windows,
     required this.floodCutLf,
     required this.floodCutSf,
+    required this.doorCasingLf,
+    required this.windowCasingLf,
+    required this.openingCasingLf,
+    required this.casingEstimated,
   });
 
   final double floorSf;
@@ -207,6 +222,20 @@ class RoomQuantities {
   final int windows;
   final double floodCutLf;
   final double floodCutSf;
+
+  /// Casing on this room's side of the wall. Doors: both sides and the top.
+  /// Windows: all four sides.
+  final double doorCasingLf;
+  final double windowCasingLf;
+
+  /// Open doorways, kept apart because many have no casing.
+  final double openingCasingLf;
+
+  /// True when typical door and window sizes were used (a typed-in room).
+  final bool casingEstimated;
+
+  /// Doors and windows together, without open doorways.
+  double get casingLf => doorCasingLf + windowCasingLf;
 
   /// [doorCount] and [windowCount] are used when the plan has no openings
   /// drawn (a room typed in by hand). Typical sizes are assumed for those.
@@ -223,15 +252,22 @@ class RoomQuantities {
     double openingsSf = 0;
     double passageWidth = 0; // doors and open doorways: no baseboard there
     int doors = 0, windows = 0;
+    double doorCasing = 0, windowCasing = 0, openingCasing = 0;
 
     if (plan.openings.isNotEmpty) {
       for (final o in plan.openings) {
         openingsSf += o.widthFt * o.heightFt;
         if (o.type == 'window') {
           windows++;
+          windowCasing += o.trimFt;
         } else {
           passageWidth += o.widthFt;
-          if (o.type == 'door') doors++;
+          if (o.type == 'door') {
+            doors++;
+            doorCasing += o.trimFt;
+          } else {
+            openingCasing += o.trimFt;
+          }
         }
       }
     } else {
@@ -239,6 +275,8 @@ class RoomQuantities {
       windows = windowCount;
       openingsSf = doorCount * (2.67 * 6.67) + windowCount * (3.0 * 4.0);
       passageWidth = doorCount * 2.67;
+      doorCasing = doorCount * (2 * 6.67 + 2.67);
+      windowCasing = windowCount * 2 * (3.0 + 4.0);
     }
 
     final base = math.max(0.0, perimeter - passageWidth);
@@ -255,6 +293,10 @@ class RoomQuantities {
       windows: windows,
       floodCutLf: cut > 0 ? base : 0,
       floodCutSf: cut > 0 ? base * cut : 0,
+      doorCasingLf: doorCasing,
+      windowCasingLf: windowCasing,
+      openingCasingLf: openingCasing,
+      casingEstimated: plan.openings.isEmpty && doors + windows > 0,
     );
   }
 }

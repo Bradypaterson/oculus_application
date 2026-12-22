@@ -245,6 +245,23 @@ class RoomDetailScreen extends ConsumerWidget {
                     row('Perimeter', lf(q.perimeterLf)),
                     row('Baseboard', lf(q.baseboardLf)),
                     row('Doors / windows', '${q.doors} / ${q.windows}'),
+                    if (q.casingLf > 0 || q.openingCasingLf > 0) ...[
+                      const Divider(),
+                      if (q.doorCasingLf > 0)
+                        row('Door casing', lf(q.doorCasingLf)),
+                      if (q.windowCasingLf > 0)
+                        row('Window casing', lf(q.windowCasingLf)),
+                      if (q.casingLf > 0)
+                        row('Total casing', lf(q.casingLf)),
+                      if (q.openingCasingLf > 0)
+                        row('Open doorways, if cased', lf(q.openingCasingLf)),
+                      Text(
+                        "This room's side of the wall only. Doors: both sides "
+                        'and the top. Windows: all four sides.'
+                        '${q.casingEstimated ? ' Estimated from typical door and window sizes.' : ''}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                     if (q.floodCutLf > 0) ...[
                       const Divider(),
                       row(
@@ -300,10 +317,6 @@ class _OpeningsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const order = ['door', 'window', 'opening'];
-    final items = [...plan.openings]..sort((a, b) =>
-        order.indexOf(a.type).compareTo(order.indexOf(b.type)));
-    final counts = <String, int>{};
     String lf(double v) => '${v.toStringAsFixed(1)} lin ft';
 
     double perimeterOf(String type) => plan.openings
@@ -318,35 +331,27 @@ class _OpeningsCard extends StatelessWidget {
           children: [
             Text('Doors and windows', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            for (final o in items) ...[
-              Builder(builder: (_) {
-                final n = counts.update(o.type, (v) => v + 1, ifAbsent: () => 1);
-                final name = switch (o.type) {
-                  'door' => 'Door $n',
-                  'window' => 'Window $n',
-                  _ => 'Opening $n',
-                };
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name,
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(
-                        'Width ${formatFeetInches(o.widthFt)}   '
-                        'Height ${formatFeetInches(o.heightFt)}'
-                        '${o.type == 'window' ? '   Sill ${formatFeetInches(o.sillFt)}' : ''}',
-                      ),
-                      Text(
-                        'Perimeter ${lf(o.perimeterFt)}'
-                        '${o.type == 'window' ? '' : '   Casing ${lf(o.trimFt)}'}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                );
-              }),
+            for (final (:name, opening: o) in plan.namedOpenings) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(
+                      'Width ${formatFeetInches(o.widthFt)}   '
+                      'Height ${formatFeetInches(o.heightFt)}'
+                      '${o.type == 'window' ? '   Sill ${formatFeetInches(o.sillFt)}' : ''}',
+                    ),
+                    Text(
+                      'Perimeter ${lf(o.perimeterFt)}   '
+                      'Casing ${lf(o.trimFt)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
               const Divider(height: 1),
             ],
             const SizedBox(height: 8),

@@ -47,7 +47,6 @@ final _tiles = <_Tile>[
       builder: () => const RoomScannerHubScreen()),
   _Tile('Estimates', Icons.request_quote_outlined,
       visibleTo: (u) => u.role.canExportEstimates),
-  _Tile('Rate Presets', Icons.tune, visibleTo: (u) => u.role.canEditRates),
   _Tile(
     'Manage Users',
     Icons.admin_panel_settings_outlined,

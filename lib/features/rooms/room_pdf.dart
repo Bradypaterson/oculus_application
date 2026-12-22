@@ -70,6 +70,7 @@ Future<void> shareJobRoomsPdf({
   final dateText = DateTime.now().toString().substring(0, 10);
 
   var totalFloor = 0.0, totalWall = 0.0, totalBase = 0.0, totalCut = 0.0;
+  var totalCasing = 0.0;
   final blocks = <pw.Widget>[];
   final summaryRows = <List<String>>[];
 
@@ -89,11 +90,13 @@ Future<void> shareJobRoomsPdf({
       totalWall += q.netWallSf;
       totalBase += q.baseboardLf;
       totalCut += q.floodCutLf;
+      totalCasing += q.casingLf;
       summaryRows.add([
         r.name,
         _n(q.floorSf),
         _n(q.netWallSf),
         _n(q.baseboardLf),
+        q.casingLf > 0 ? _n(q.casingLf) : '-',
         q.floodCutLf > 0 ? _n(q.floodCutLf) : '-',
       ]);
       final ext = plan.extents;
@@ -116,6 +119,14 @@ Future<void> shareJobRoomsPdf({
                   'Perimeter: ${_n(q.perimeterLf)} lin ft',
                   'Baseboard: ${_n(q.baseboardLf)} lin ft',
                   'Doors: ${q.doors}   Windows: ${q.windows}',
+                  if (q.doorCasingLf > 0)
+                    'Door casing: ${_n(q.doorCasingLf)} lin ft',
+                  if (q.windowCasingLf > 0)
+                    'Window casing: ${_n(q.windowCasingLf)} lin ft',
+                  if (q.casingEstimated)
+                    'Casing uses typical door and window sizes.',
+                  if (q.openingCasingLf > 0)
+                    'Open doorways, if cased: ${_n(q.openingCasingLf)} lin ft',
                   if (q.floodCutLf > 0)
                     'Flood cut at ${formatFeetInches(r.cutHeightFt ?? 0)}: '
                         '${_n(q.floodCutLf)} lin ft, ${_n(q.floodCutSf)} sq ft',
@@ -145,6 +156,22 @@ Future<void> shareJobRoomsPdf({
             ),
             pw.SizedBox(height: 6),
             body,
+            if (plan != null && plan.openings.isNotEmpty) ...[
+              pw.SizedBox(height: 4),
+              pw.Wrap(
+                spacing: 14,
+                runSpacing: 2,
+                children: [
+                  for (final (:name, opening: o) in plan.namedOpenings)
+                    pw.Text(
+                      '$name: ${formatFeetInches(o.widthFt)} x '
+                      '${formatFeetInches(o.heightFt)}, '
+                      'casing ${_n(o.trimFt)} lin ft',
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -189,6 +216,7 @@ Future<void> shareJobRoomsPdf({
               'Floor sq ft',
               'Wall sq ft',
               'Baseboard lin ft',
+              'Casing lin ft',
               'Flood cut lin ft',
             ],
             data: [
@@ -198,6 +226,7 @@ Future<void> shareJobRoomsPdf({
                 _n(totalFloor),
                 _n(totalWall),
                 _n(totalBase),
+                totalCasing > 0 ? _n(totalCasing) : '-',
                 totalCut > 0 ? _n(totalCut) : '-',
               ],
             ],
@@ -207,6 +236,13 @@ Future<void> shareJobRoomsPdf({
           pw.SizedBox(height: 18),
         ],
         ...blocks,
+        if (totalCasing > 0)
+          pw.Text(
+            "Casing is for each room's side of the wall. Doors: both sides and "
+            'the top. Windows: all four sides. Open doorways are not in the '
+            'total.',
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+          ),
         pw.Text(
           'Measurements come from a phone scan or typed-in sizes and should be '
           'checked on site before use in a final estimate.',
