@@ -16,7 +16,7 @@ class RoomScanService {
   Future<bool> isSupported() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return false;
     try {
-      final Object? ok = await _plan.isSupported();
+      final Object ok = await _plan.isSupported();
       return ok == true;
     } catch (_) {
       return false;

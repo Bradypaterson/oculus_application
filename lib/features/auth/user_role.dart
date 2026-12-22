@@ -26,6 +26,9 @@ enum UserRole {
   /// Creating, editing and deleting jobs.
   bool get canManageJobs => this != UserRole.employee;
 
+  /// The "New job" button in the bottom bar on Home.
+  bool get canQuickCreateJobs => this == UserRole.owner;
+
   /// Adding rooms to a job, by LiDAR scan or typed measurements.
   bool get canAddRooms => this == UserRole.owner;
 

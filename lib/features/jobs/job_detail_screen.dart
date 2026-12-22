@@ -116,7 +116,7 @@ class JobDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: theme.textTheme.bodySmall),
-                  empty ? notSet() : SelectableText(value!,
+                  empty ? notSet() : SelectableText(value,
                           onTap: part == null ? null : edit(part)),
                 ],
               ),

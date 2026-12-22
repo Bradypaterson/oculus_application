@@ -52,7 +52,8 @@ enum JobSection {
   final String title;
 }
 
-/// Create a job (job == null) or edit/view an existing one.
+/// Create a job (job == null) or edit/view an existing one. Creating one closes
+/// the screen with the new job's id.
 /// With [section], only that part of an existing job is shown and changed.
 /// Roles without `canManageJobs` get a read-only view.
 class JobFormScreen extends ConsumerStatefulWidget {
@@ -193,9 +194,10 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
         c.text.trim().isEmpty ? null : c.text.trim();
     final claim = opt(_claim);
     final checklist = settings.checklistFor(_workType);
+    String? newId;
     try {
       if (widget.job == null) {
-        final id = await repo.create(
+        final id = newId = await repo.create(
           clientName: _client.text.trim(),
           addresses: addresses,
           claimNumber: claim,
@@ -233,7 +235,7 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
           notes: opt(_notes),
         );
       }
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(newId);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);

@@ -114,7 +114,7 @@ class _AffectedItemsTabState extends ConsumerState<AffectedItemsTab> {
               : ListView.separated(
                   padding: const EdgeInsets.only(bottom: 96),
                   itemCount: shown.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final i = shown[index];
                     final pics = photos[i.id] ?? const <Photo>[];

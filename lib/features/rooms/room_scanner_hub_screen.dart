@@ -59,7 +59,7 @@ class _RoomScannerHubScreenState extends ConsumerState<RoomScannerHubScreen> {
                 }
                 return ListView.separated(
                   itemCount: shown.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final job = shown[i];
                     final urgent = settings.isUrgent(job.lossType);

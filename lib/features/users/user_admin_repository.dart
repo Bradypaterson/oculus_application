@@ -171,7 +171,7 @@ class UserAdminRepository {
     final d = await _call({
       'action': 'reset_password',
       'user_id': userId,
-      if (password != null) 'password': password,
+      'password': ?password,
     });
     // An older server function ignores the typed password and makes its own.
     // What it returns is always the one that works, so show that.
@@ -193,9 +193,9 @@ class UserAdminRepository {
     await _call({
       'action': 'update_user',
       'user_id': userId,
-      if (displayName != null) 'display_name': displayName,
-      if (email != null) 'email': email,
-      if (phone != null) 'phone': phone,
+      'display_name': ?displayName,
+      'email': ?email,
+      'phone': ?phone,
     });
   }
 

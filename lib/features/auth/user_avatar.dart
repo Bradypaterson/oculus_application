@@ -51,7 +51,7 @@ class UserAvatar extends ConsumerWidget {
       backgroundColor: AppColors.yellow,
       foregroundImage: bytes == null ? null : MemoryImage(bytes),
       // An unreadable picture just leaves the initial showing.
-      onForegroundImageError: bytes == null ? null : (_, __) {},
+      onForegroundImageError: bytes == null ? null : (_, _) {},
       child: Text(
         name.isEmpty
             ? '?'

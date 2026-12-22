@@ -226,7 +226,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
           return ListView.separated(
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: people.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final m = people[i];
               final isMe = m.id == _me.id;

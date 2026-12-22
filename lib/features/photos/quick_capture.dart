@@ -10,7 +10,7 @@ import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import 'add_photo_flow.dart';
 
-/// Bottom bar "Quick Capture": pick a job, then take or choose a photo for it.
+/// The yellow "Quick Capture" button on Home: pick a job, then take or choose a photo for it.
 Future<void> quickCapture(BuildContext context, WidgetRef ref) async {
   final job = await showModalBottomSheet<Job>(
     context: context,

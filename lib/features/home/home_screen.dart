@@ -13,6 +13,7 @@ import '../checklists/checklist_jobs_screen.dart';
 import '../checklists/checklist_repository.dart';
 import '../jobs/crew_repository.dart';
 import '../jobs/job_detail_screen.dart';
+import '../jobs/job_form_screen.dart';
 import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
 import '../jobs/jobs_screen.dart';
@@ -239,6 +240,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(settingsProvider).value ?? CompanySettings.defaults();
     final jobs = ref.watch(jobsProvider).value ?? const <Job>[];
 
+    final bar = <({IconData icon, String label, VoidCallback onTap})>[
+      (icon: Icons.home, label: 'Home', onTap: () {}),
+      (
+        icon: Icons.work_outline,
+        label: 'Jobs',
+        onTap: () => _open(const JobsScreen()),
+      ),
+      if (user.role.canQuickCreateJobs)
+        (icon: Icons.add_circle_outline, label: 'New job', onTap: _newJob),
+      (
+        icon: Icons.description_outlined,
+        label: 'Logs',
+        onTap: () => _open(const MoistureLogsScreen()),
+      ),
+      (icon: Icons.menu, label: 'Menu', onTap: () => _openMenu(user)),
+    ];
+
     return Scaffold(
       body: Column(
         children: [
@@ -250,6 +268,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
+      // Floats above the bottom bar. Out of the way while searching.
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: _query.trim().isEmpty
+          ? SizedBox(
+              height: 40,
+              child: FloatingActionButton.extended(
+                tooltip: 'Add a photo to a job',
+                backgroundColor: AppColors.yellow,
+                foregroundColor: const Color(0xFF241D00),
+                onPressed: () => quickCapture(context, ref),
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: const Text('Quick Capture'),
+              ),
+            )
+          : null,
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         backgroundColor: AppColors.panel,
@@ -259,30 +292,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         unselectedFontSize: 11,
         // The others open on top of Home, so Home is always the lit one.
         currentIndex: 0,
-        onTap: (i) {
-          switch (i) {
-            case 1:
-              _open(const JobsScreen());
-            case 2:
-              quickCapture(context, ref);
-            case 3:
-              _open(const MoistureLogsScreen());
-            case 4:
-              _openMenu(user);
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.work_outline), label: 'Jobs'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.add_circle_outline), label: 'Quick Capture'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.description_outlined), label: 'Logs'),
-          BottomNavigationBarItem(icon: Icon(Icons.menu), label: 'Menu'),
+        onTap: (i) => bar[i].onTap(),
+        items: [
+          for (final b in bar)
+            BottomNavigationBarItem(icon: Icon(b.icon), label: b.label),
         ],
       ),
     );
+  }
+
+  /// The job form, then the new job itself.
+  Future<void> _newJob() async {
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const JobFormScreen()),
+    );
+    if (id != null && mounted) _open(JobDetailScreen(jobId: id));
   }
 
   Widget _header(AppUser user) {
@@ -489,7 +513,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      // Room at the end so Quick Capture never covers the last row.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 72),
       children: [
         if (user.role.canClockIn) const TimeClockCard(),
         if (emergencies > 0) ...[
