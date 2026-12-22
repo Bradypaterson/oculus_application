@@ -39,7 +39,7 @@ class _CompaniesScreenState extends ConsumerState<CompaniesScreen> {
       context,
       title: '${result.company} created',
       name: 'Owner: ${result.owner.displayName}',
-      username: result.owner.username,
+      signInName: result.owner.signInName,
       password: result.owner.password,
       generated: result.owner.generated,
     );
@@ -219,6 +219,7 @@ class _NewCompanyDialogState extends ConsumerState<_NewCompanyDialog> {
                 autocorrect: false,
                 decoration: const InputDecoration(
                   labelText: 'Owner email',
+                  helperText: 'They sign in with this',
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) {

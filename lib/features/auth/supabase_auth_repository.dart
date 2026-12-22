@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
 // Prefixed because Supabase also defines a class called AuthException.
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import 'package:uuid/uuid.dart';
 
+import '../users/user_admin_repository.dart';
 import 'auth_repository.dart';
 import 'user_role.dart';
 
@@ -15,10 +19,13 @@ class SupabaseAuthRepository implements AuthRepository {
   static const _storage = FlutterSecureStorage();
   static const _kProfileCache = 'cached_profile';
 
-  /// Supabase logs in with an email. Staff type a short username, so we turn
-  /// "johns" into "johns@oculus.internal". The manage-users server function
-  /// uses the same domain when it creates accounts, so keep them in sync.
-  /// Anything that already contains an "@" is used as-is.
+  /// Private storage bucket for profile photos.
+  static const avatarBucket = 'avatars';
+
+  /// People sign in with their email. Accounts made before that sign in with a
+  /// username, stored as "johns@oculus.internal" (the manage-users server
+  /// function uses the same domain), so anything without an "@" is treated as
+  /// one of those.
   static const emailDomain = 'oculus.internal';
 
   String _toEmail(String username) {
@@ -44,7 +51,11 @@ class SupabaseAuthRepository implements AuthRepository {
     } on sb.AuthException catch (e) {
       final msg = e.message.toLowerCase();
       if (msg.contains('invalid login credentials')) {
-        throw const AuthException('Incorrect username or password.');
+        throw AuthException(
+          username.contains('@')
+              ? 'Incorrect email or password.'
+              : 'Incorrect sign-in or password. Try your email address.',
+        );
       }
       if (msg.contains('banned')) {
         throw const AuthException('This account has been deactivated.');
@@ -97,7 +108,12 @@ class SupabaseAuthRepository implements AuthRepository {
     required String current,
     required String next,
   }) async {
-    final email = _client.auth.currentUser?.email;
+    // Ask the server: the login changes when the username does, and the copy on
+    // this phone may be older.
+    var email = _client.auth.currentUser?.email;
+    try {
+      email = (await _client.auth.getUser()).user?.email ?? email;
+    } catch (_) {}
     if (email == null) throw const AuthException('Please sign in again.');
     try {
       // Prove it is really them, not someone holding an unlocked phone.
@@ -124,6 +140,89 @@ class SupabaseAuthRepository implements AuthRepository {
     } catch (_) {}
   }
 
+  @override
+  Future<AppUser> updateProfile(ProfileChanges changes) => _saveProfile({
+        if (changes.displayName != null) 'display_name': changes.displayName,
+        if (changes.username != null) 'username': changes.username,
+        if (changes.phone != null) 'phone': changes.phone,
+        if (changes.email != null) 'email': changes.email,
+      });
+
+  @override
+  Future<AppUser> setProfilePhoto(String? filePath) async {
+    if (filePath == null) return _saveProfile({'avatar_path': null});
+
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw const AuthException('Please sign in again.');
+
+    final bucket = _client.storage.from(avatarBucket);
+    final String path;
+    try {
+      final row = await _client
+          .from('profiles')
+          .select('company_id')
+          .eq('id', uid)
+          .single();
+      final ext = p.extension(filePath).toLowerCase();
+      final type = switch (ext) {
+        '.png' => 'image/png',
+        '.webp' => 'image/webp',
+        '.heic' => 'image/heic',
+        _ => 'image/jpeg',
+      };
+      // A new name every time, so no phone keeps showing the old picture.
+      path = '${row['company_id']}/$uid/${const Uuid().v4()}'
+          '${type == 'image/jpeg' ? '.jpg' : ext}';
+      await bucket.upload(
+        path,
+        File(filePath),
+        fileOptions: sb.FileOptions(contentType: type),
+      );
+    } on sb.StorageException catch (e) {
+      throw AuthException('Could not upload the photo: ${e.message}');
+    } catch (_) {
+      throw const AuthException(
+          "Couldn't upload the photo. Check your connection.");
+    }
+
+    try {
+      return await _saveProfile({'avatar_path': path});
+    } on AuthException {
+      try {
+        await bucket.remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<AppUser> _saveProfile(Map<String, dynamic> changes) async {
+    try {
+      await UserAdminRepository().updateOwnProfile(changes);
+    } on UserAdminException catch (e) {
+      throw AuthException(
+        e.message == 'Unknown action.'
+            ? 'The manage-users function in Supabase needs updating first.'
+            : e.message,
+      );
+    }
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw const AuthException('Please sign in again.');
+    if (changes.containsKey('username') || changes.containsKey('email')) {
+      try {
+        await _client.auth.refreshSession(); // picks up the new login
+      } catch (_) {}
+    }
+    try {
+      return await _loadProfile(uid);
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw const AuthException(
+          'Saved, but the new details could not be loaded. Check your '
+          'connection and reopen the app.');
+    }
+  }
+
   Future<AppUser> _loadProfile(String uid) async {
     final row = await _client
         .from('profiles')
@@ -147,6 +246,10 @@ class SupabaseAuthRepository implements AuthRepository {
       companyId: (row['company_id'] as String?) ?? '',
       companyName: company is Map ? (company['name'] as String? ?? '') : '',
       isPlatformAdmin: row['is_platform_admin'] == true,
+      email: (row['contact_email'] as String?) ?? '',
+      phone: (row['phone'] as String?) ?? '',
+      avatarPath: row['avatar_path'] as String?,
+      emailLogin: row['email_login'] == true,
     );
   }
 }

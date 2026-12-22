@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import 'core/app_theme.dart';
 import 'core/backend_config.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
@@ -37,8 +39,11 @@ class Oculus extends ConsumerWidget {
 
     return MaterialApp(
       title: 'Oculus',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+      theme: buildAppTheme(),
+      // Light clock and battery icons on the dark background.
+      builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: child!,
       ),
       home: home,
     );

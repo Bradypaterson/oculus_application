@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_controller.dart';
 import '../auth/change_password_dialog.dart';
+import '../auth/profile_screen.dart';
+import '../auth/user_avatar.dart';
 import '../jobs/job_status.dart';
 import 'company_settings.dart';
 import 'settings_repository.dart';
@@ -60,9 +62,13 @@ class _AccountCard extends ConsumerWidget {
         child: Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.account_circle_outlined),
+              leading: UserAvatar(user: user),
               title: Text(user.displayName),
-              subtitle: Text('@${user.username}'),
+              subtitle: Text(user.signInName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.key_outlined),

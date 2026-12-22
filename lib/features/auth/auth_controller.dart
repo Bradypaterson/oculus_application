@@ -23,7 +23,7 @@ class AuthState {
   final String? error;
   final bool busy;
 
-  /// Last username that signed in, used to prefill the login form.
+  /// What was last used to sign in (email or username), used to prefill the login form.
   final String? savedUsername;
 }
 
@@ -84,7 +84,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       final user = await _repo.signIn(username.trim(), password);
       await _guardLocalData(user);
-      await _storage.write(key: _kSavedUsername, value: user.username);
+      await _storage.write(key: _kSavedUsername, value: user.signInName);
       await _storage.write(
         key: _kKeepSignedIn,
         value: keepSignedIn ? 'true' : 'false',
@@ -92,7 +92,7 @@ class AuthController extends Notifier<AuthState> {
       state = AuthState(
         status: AuthStatus.signedIn,
         user: user,
-        savedUsername: user.username,
+        savedUsername: user.signInName,
       );
     } on AuthException catch (e) {
       state = AuthState(
@@ -116,6 +116,28 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       // Never block sign-in on this.
     }
+  }
+
+  /// Saves changes to the signed-in person's own profile. Throws
+  /// [AuthException] with a message to show if it can't.
+  Future<void> updateProfile(ProfileChanges changes) async {
+    final user = await _repo.updateProfile(changes);
+    await _storage.write(key: _kSavedUsername, value: user.signInName);
+    _showUser(user);
+  }
+
+  /// Uploads a new profile photo, or removes it when [filePath] is null.
+  Future<void> setProfilePhoto(String? filePath) async =>
+      _showUser(await _repo.setProfilePhoto(filePath));
+
+  void _showUser(AppUser user) {
+    // Ignore a late answer if this person has signed out meanwhile.
+    if (state.user?.id != user.id) return;
+    state = AuthState(
+      status: AuthStatus.signedIn,
+      user: user,
+      savedUsername: user.signInName,
+    );
   }
 
   Future<void> signOut() async {

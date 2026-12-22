@@ -1,17 +1,18 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shows a new username + temporary password exactly once.
+/// Shows what someone signs in with and their password, exactly once.
 Future<void> showCredentialsDialog(
   BuildContext context, {
   required String title,
   required String name,
-  required String username,
+  required String signInName,
   required String password,
   bool generated = true,
 }) {
   final label = generated ? 'Temporary password' : 'Password';
-  final text = 'Username: $username\n$label: $password';
+  final text = '${signInName.contains('@') ? 'Email' : 'Username'}: '
+      '$signInName\n$label: $password';
   return showDialog<void>(
     context: context,
     barrierDismissible: false,

@@ -81,14 +81,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       enabled: !auth.busy,
                       autocorrect: false,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [
+                        AutofillHints.email,
+                        AutofillHints.username,
+                      ],
                       decoration: const InputDecoration(
-                        labelText: 'Username',
-                        prefixIcon: Icon(Icons.person_outline),
+                        labelText: 'Email',
+                        prefixIcon: Icon(Icons.mail_outline),
                         border: OutlineInputBorder(),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Enter your username'
+                          ? 'Enter your email'
                           : null,
                     ),
                     const SizedBox(height: 16),

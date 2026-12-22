@@ -9,6 +9,10 @@ class AppUser {
     this.companyId = '',
     this.companyName = '',
     this.isPlatformAdmin = false,
+    this.email = '',
+    this.phone = '',
+    this.avatarPath,
+    this.emailLogin = false,
   });
 
   final String id;
@@ -20,6 +24,38 @@ class AppUser {
 
   /// True only for the person who runs the whole platform (creates companies).
   final bool isPlatformAdmin;
+
+  final String email;
+
+  /// True when this person signs in with [email]. Accounts made before that
+  /// was possible use [username] until their email is next saved.
+  final bool emailLogin;
+
+  /// What this person types to sign in.
+  String get signInName => emailLogin ? email : username;
+
+  final String phone;
+
+  /// Where the profile photo is stored, or null if there is none.
+  final String? avatarPath;
+
+  /// Only owners may change their own email. The server checks this too.
+  bool get canEditEmail => role == UserRole.owner || isPlatformAdmin;
+}
+
+/// Changes to the signed-in person's own profile. Null means leave it alone.
+class ProfileChanges {
+  const ProfileChanges({
+    this.displayName,
+    this.username,
+    this.phone,
+    this.email,
+  });
+
+  final String? displayName;
+  final String? username;
+  final String? phone;
+  final String? email;
 }
 
 class AuthException implements Exception {
@@ -33,7 +69,8 @@ class AuthException implements Exception {
 /// [SupabaseAuthRepository] (real) and [DevAuthRepository] (fake accounts,
 /// used automatically when no Supabase keys are supplied).
 abstract class AuthRepository {
-  Future<AppUser> signIn(String username, String password);
+  /// [login] is an email, or a username on older accounts.
+  Future<AppUser> signIn(String login, String password);
 
   /// Returns the signed-in user from a saved session, or null.
   /// Must work offline for a user who has signed in before.
@@ -44,6 +81,13 @@ abstract class AuthRepository {
   /// Changes the signed-in person's own password. Throws [AuthException] if the
   /// current password is wrong or the server refuses the new one.
   Future<void> changePassword({required String current, required String next});
+
+  /// Saves profile changes and returns the updated person. Throws
+  /// [AuthException] with a message to show if the server refuses.
+  Future<AppUser> updateProfile(ProfileChanges changes);
+
+  /// Uploads the picture at [filePath] as the profile photo. Null removes it.
+  Future<AppUser> setProfilePhoto(String? filePath);
 }
 
 /// TEMPORARY development accounts so you can test roles with no backend.
@@ -121,4 +165,12 @@ class DevAuthRepository implements AuthRepository {
   }) async {
     throw const AuthException("Dev accounts can't change their password.");
   }
+
+  @override
+  Future<AppUser> updateProfile(ProfileChanges changes) async =>
+      throw const AuthException("Dev accounts can't be changed.");
+
+  @override
+  Future<AppUser> setProfilePhoto(String? filePath) async =>
+      throw const AuthException("Dev accounts can't be changed.");
 }

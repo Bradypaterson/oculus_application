@@ -75,7 +75,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
       context,
       title: 'Account created',
       name: result.displayName,
-      username: result.username,
+      signInName: result.signInName,
       password: result.password,
       generated: result.generated,
     );
@@ -105,7 +105,15 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
   Future<void> _action(TeamMember m, String action) async {
     final repo = ref.read(userAdminRepositoryProvider);
     try {
-      if (action == 'reset') {
+      if (action == 'edit') {
+        final saved = await showDialog<bool>(
+          context: context,
+          builder: (_) => _EditPersonDialog(member: m),
+        );
+        if (saved != true || !mounted) return;
+        _reload();
+        _snack('${m.displayName} updated');
+      } else if (action == 'reset') {
         // null = cancelled, '' = make a temporary one.
         final typed = await showDialog<String>(
           context: context,
@@ -122,7 +130,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
           context,
           title: 'Password reset',
           name: c.displayName,
-          username: c.username,
+          signInName: c.signInName,
           password: c.password,
           generated: c.generated,
         );
@@ -219,11 +227,12 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
                   ),
                 ),
                 title: Text(isMe ? '${m.displayName} (you)' : m.displayName),
-                isThreeLine: m.email.isNotEmpty,
+                isThreeLine: true,
                 subtitle: Text(
-                  '@${m.username} • ${m.isPlatformAdmin ? 'Platform admin' : m.role.label}'
+                  '${m.isPlatformAdmin ? 'Platform admin' : m.role.label}'
                   '${m.active ? '' : ' • Deactivated'}'
-                  '${m.email.isEmpty ? '' : '\n${m.email}'}',
+                  '${m.email.isEmpty ? '' : '\n${m.email}'}'
+                  '${m.emailLogin ? '' : '\nSigns in as ${m.username}'}',
                   style: m.active
                       ? null
                       : TextStyle(color: theme.colorScheme.error),
@@ -232,6 +241,10 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
                     ? PopupMenuButton<String>(
                         onSelected: (a) => _action(m, a),
                         itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Edit details'),
+                          ),
                           const PopupMenuItem(
                             value: 'reset',
                             child: Text('Reset password'),
@@ -325,6 +338,139 @@ class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(onPressed: _submit, child: const Text('Reset')),
+      ],
+    );
+  }
+}
+
+/// Changes someone's name, email or phone.
+class _EditPersonDialog extends ConsumerStatefulWidget {
+  const _EditPersonDialog({required this.member});
+
+  final TeamMember member;
+
+  @override
+  ConsumerState<_EditPersonDialog> createState() => _EditPersonDialogState();
+}
+
+class _EditPersonDialogState extends ConsumerState<_EditPersonDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.member.displayName);
+  late final _email = TextEditingController(text: widget.member.email);
+  late final _phone = TextEditingController(text: widget.member.phone);
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final m = widget.member;
+    final name = _name.text.trim();
+    final email = _email.text.trim();
+    final phone = _phone.text.trim();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(userAdminRepositoryProvider).updateUser(
+            m.id,
+            displayName: name == m.displayName ? null : name,
+            // Older accounts switch to email sign-in when it is saved.
+            email: email == m.email && m.emailLogin ? null : email,
+            phone: phone == m.phone ? null : phone,
+          );
+      if (mounted) Navigator.pop(context, true);
+    } on UserAdminException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit details'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _name,
+                enabled: !_busy,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? 'Enter a name' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _email,
+                enabled: !_busy,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                  helperText: widget.member.emailLogin
+                      ? 'They sign in with this'
+                      : 'Saving switches their sign-in to this email',
+                  helperMaxLines: 2,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) => RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                        .hasMatch((v ?? '').trim())
+                    ? null
+                    : 'Enter a valid email',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phone,
+                enabled: !_busy,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? 'Saving...' : 'Save'),
+        ),
       ],
     );
   }
@@ -427,6 +573,7 @@ class _AddPersonDialogState extends ConsumerState<_AddPersonDialog> {
                 autocorrect: false,
                 decoration: const InputDecoration(
                   labelText: 'Email',
+                  helperText: 'They sign in with this',
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) {
@@ -472,12 +619,6 @@ class _AddPersonDialogState extends ConsumerState<_AddPersonDialog> {
                     DropdownMenuItem(value: r, child: Text(r.label)),
                 ],
                 onChanged: _busy ? null : (r) => setState(() => _role = r ?? _role),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'The username is the first name plus the last initial, '
-                'for example John Smith becomes johns.',
-                style: TextStyle(fontSize: 12),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),

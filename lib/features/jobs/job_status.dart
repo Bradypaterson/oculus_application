@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/database/app_database.dart';
 
 /// Used for emergency jobs everywhere jobs are shown.
-const Color emergencyColor = Color(0xFFD32F2F);
+const Color emergencyColor = Color(0xFFE5484D);
 
 enum JobStatus {
   notStarted('not_started', 'Not started', Color(0xFF607D8B)),

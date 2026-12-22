@@ -13,6 +13,8 @@ class TeamMember {
     required this.active,
     required this.isPlatformAdmin,
     this.email = '',
+    this.phone = '',
+    this.emailLogin = false,
   });
 
   final String id;
@@ -22,6 +24,13 @@ class TeamMember {
   final bool active;
   final bool isPlatformAdmin;
   final String email;
+  final String phone;
+
+  /// False for older accounts that still sign in with their username.
+  final bool emailLogin;
+
+  /// What this person types to sign in.
+  String get signInName => emailLogin ? email : username;
 
   factory TeamMember.fromRow(Map<String, dynamic> r) => TeamMember(
         id: r['id'] as String,
@@ -31,6 +40,8 @@ class TeamMember {
         active: r['active'] != false,
         isPlatformAdmin: r['is_platform_admin'] == true,
         email: (r['contact_email'] as String?) ?? '',
+        phone: (r['phone'] as String?) ?? '',
+        emailLogin: r['email_login'] == true,
       );
 }
 
@@ -44,13 +55,14 @@ class Company {
 /// Returned once when an account is created or a password is reset.
 class NewAccount {
   const NewAccount({
-    required this.username,
+    required this.signInName,
     required this.password,
     required this.displayName,
     this.companyId,
     this.generated = true,
   });
-  final String username;
+  /// What the person types to sign in: their email.
+  final String signInName;
   final String password;
   final String displayName;
   final String? companyId;
@@ -164,19 +176,42 @@ class UserAdminRepository {
     // An older server function ignores the typed password and makes its own.
     // What it returns is always the one that works, so show that.
     return NewAccount(
-      username: d['username'] as String,
+      signInName: (d['sign_in'] ?? d['username']) as String,
       password: d['password'] as String,
       displayName: displayName,
       generated: d['password'] != password,
     );
   }
 
+  /// Changes someone else's details. A new email also becomes their sign-in.
+  Future<void> updateUser(
+    String userId, {
+    String? displayName,
+    String? email,
+    String? phone,
+  }) async {
+    await _call({
+      'action': 'update_user',
+      'user_id': userId,
+      if (displayName != null) 'display_name': displayName,
+      if (email != null) 'email': email,
+      if (phone != null) 'phone': phone,
+    });
+  }
+
   Future<void> setActive(String userId, bool active) async {
     await _call({'action': 'set_active', 'user_id': userId, 'active': active});
   }
 
+  /// Changes the signed-in person's own profile. Only the keys in [changes]
+  /// are touched: display_name, username, phone, email, avatar_path. The server
+  /// decides what this person may change.
+  Future<void> updateOwnProfile(Map<String, dynamic> changes) async {
+    await _call({'action': 'update_own_profile', ...changes});
+  }
+
   NewAccount _account(Map<String, dynamic> d) => NewAccount(
-        username: d['username'] as String,
+        signInName: (d['sign_in'] ?? d['username']) as String,
         password: d['password'] as String,
         displayName: (d['display_name'] as String?) ?? '',
         companyId: d['company_id'] as String?,

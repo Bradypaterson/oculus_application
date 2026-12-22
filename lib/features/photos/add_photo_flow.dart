@@ -9,11 +9,13 @@ import 'photo_repository.dart';
 
 /// Take or choose a photo, ask for room and notes (both optional), save it.
 /// Marked as damaged or non-salvageable, it also becomes an affected item.
+/// [savedMessage] is shown once an ordinary photo is saved.
 Future<void> addPhotoToJob(
   BuildContext context,
   WidgetRef ref,
-  String jobId,
-) async {
+  String jobId, {
+  String? savedMessage,
+}) async {
   final path = await pickPhotoPath(context);
   if (path == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
@@ -75,4 +77,7 @@ Future<void> addPhotoToJob(
         roomName: details.room,
         takenBy: user?.displayName,
       );
+  if (savedMessage != null) {
+    messenger.showSnackBar(SnackBar(content: Text(savedMessage)));
+  }
 }

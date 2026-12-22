@@ -3,7 +3,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Asks camera or gallery and returns the picked file path, or null.
-Future<String?> pickPhotoPath(BuildContext context) async {
+/// [selfie] opens the front camera first and keeps the picture small.
+Future<String?> pickPhotoPath(
+  BuildContext context, {
+  bool selfie = false,
+}) async {
   if (kIsWeb) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -39,7 +43,8 @@ Future<String?> pickPhotoPath(BuildContext context) async {
     final file = await ImagePicker().pickImage(
       source: source,
       imageQuality: 80,
-      maxWidth: 2400,
+      maxWidth: selfie ? 800 : 2400,
+      preferredCameraDevice: selfie ? CameraDevice.front : CameraDevice.rear,
     );
     return file?.path;
   } catch (e) {
