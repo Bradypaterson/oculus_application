@@ -108,7 +108,11 @@ class SyncService {
     final signed = await (_db.select(_db.signatures)
           ..where((t) => t.syncStatus.isNotValue('synced')))
         .get();
+    final moisture = await (_db.select(_db.moistureReadings)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
     return jobs.length +
+        moisture.length +
         time.length +
         equipment.length +
         signed.length +
@@ -133,13 +137,15 @@ class SyncService {
     }
 
     // Only owners and managers change jobs, crew or add checklist steps.
-    // Everyone can push checklist ticks, photos and affected items.
+    // Everyone can push checklist ticks, photos, equipment, moisture readings
+    // and affected items.
     // Each step is on its own, so a problem with one never holds up the rest.
     if (canManage) await guard(() => _pushJobs(companyId));
     // After jobs: a shift can be on a job made on this phone.
     await guard(_pushTime);
     if (canManage) await guard(() => _pushSignatures(companyId));
     await guard(() => _pushEquipment(companyId));
+    await guard(() => _pushMoisture(companyId));
     if (canManage) await guard(() => _pushRooms(companyId));
     if (canManage) await guard(() => _pushSelections(companyId));
     await guard(() => _pushItems(companyId));
@@ -375,6 +381,76 @@ class SyncService {
               ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
             .write(const EquipmentLogsCompanion(syncStatus: Value('synced')));
       }
+    }
+  }
+
+  Future<void> _pushMoisture(String companyId) async {
+    final rows = await (_db.select(_db.moistureReadings)
+          ..where((t) => t.syncStatus.isNotValue('synced')))
+        .get();
+    for (final batch in _chunks(rows)) {
+      await _client.from('moisture_readings').upsert([
+        for (final r in batch)
+          {
+            'id': r.id,
+            'company_id': companyId,
+            'job_id': r.jobId,
+            'room_name': r.roomName,
+            'spot': r.spot,
+            'material': r.material,
+            'value': r.value,
+            'unit': r.unit,
+            'dry_target': r.dryTarget,
+            'notes': r.notes,
+            'taken_at': _iso(r.takenAt),
+            'taken_by': r.takenBy,
+            'weather_temp_c': r.weatherTempC,
+            'weather_humidity': r.weatherHumidity,
+            'weather_dew_point_c': r.weatherDewPointC,
+            'weather_at': _iso(r.weatherAt),
+            'created_at': _iso(r.createdAt),
+            'deleted_at': _iso(r.deletedAt),
+          },
+      ]);
+      for (final r in batch) {
+        await (_db.update(_db.moistureReadings)
+              ..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt)))
+            .write(const MoistureReadingsCompanion(syncStatus: Value('synced')));
+      }
+    }
+  }
+
+  Future<void> _applyMoisture(List<Map<String, dynamic>> rows) async {
+    double? number(Object? v) => (v as num?)?.toDouble();
+    for (final m in rows) {
+      final id = m['id'] as String;
+      final local = await (_db.select(_db.moistureReadings)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (local != null && local.syncStatus != 'synced') continue;
+      await _db.into(_db.moistureReadings).insertOnConflictUpdate(
+            MoistureReadingsCompanion(
+              id: Value(id),
+              jobId: Value(m['job_id'] as String),
+              roomName: Value(m['room_name'] as String?),
+              spot: Value(m['spot'] as String?),
+              material: Value(m['material'] as String?),
+              value: Value(number(m['value'])!),
+              unit: Value(m['unit'] as String),
+              dryTarget: Value(number(m['dry_target'])),
+              notes: Value(m['notes'] as String?),
+              takenAt: Value(_dt(m['taken_at'])!),
+              takenBy: Value(m['taken_by'] as String?),
+              weatherTempC: Value(number(m['weather_temp_c'])),
+              weatherHumidity: Value(number(m['weather_humidity'])),
+              weatherDewPointC: Value(number(m['weather_dew_point_c'])),
+              weatherAt: Value(_dt(m['weather_at'])),
+              createdAt: Value(_dt(m['created_at']) ?? DateTime.now()),
+              updatedAt: Value(_dt(m['updated_at']) ?? DateTime.now()),
+              deletedAt: Value(_dt(m['deleted_at'])),
+              syncStatus: const Value('synced'),
+            ),
+          );
     }
   }
 
@@ -652,6 +728,7 @@ class SyncService {
     await _pullTable('photos', companyId, _applyPhotos);
     await _pullTable('equipment_logs', companyId, _applyEquipment);
     await _pullTable('signatures', companyId, _applySignatures);
+    await _pullTable('moisture_readings', companyId, _applyMoisture);
     await _pullTable('job_assignments', companyId, _applyCrew);
     await _pullTable('checklist_items', companyId, _applyChecklist);
   }

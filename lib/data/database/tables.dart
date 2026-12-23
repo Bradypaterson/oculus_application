@@ -213,6 +213,28 @@ class Signatures extends Table with SyncColumns {
   DateTimeColumn get signedAt => dateTime()();
 }
 
+/// One moisture meter reading (added in schema v12). Readings with the same
+/// room, spot and material are followed over time.
+class MoistureReadings extends Table with SyncColumns {
+  TextColumn get jobId => text().references(Jobs, #id)();
+  TextColumn get roomName => text().nullable()();
+  // "North wall, 6 in up"
+  TextColumn get spot => text().nullable()();
+  TextColumn get material => text().nullable()();
+  RealColumn get value => real()();
+  // percent | scale (the meter's own numbers)
+  TextColumn get unit => text().withDefault(const Constant('percent'))();
+  RealColumn get dryTarget => real().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get takenAt => dateTime()();
+  TextColumn get takenBy => text().nullable()();
+  // Outdoors at the job when it was taken. Empty if there was no signal.
+  RealColumn get weatherTempC => real().nullable()();
+  RealColumn get weatherHumidity => real().nullable()();
+  RealColumn get weatherDewPointC => real().nullable()();
+  DateTimeColumn get weatherAt => dateTime().nullable()();
+}
+
 /// Outbound changes waiting to be pushed to the cloud, in order.
 class SyncQueue extends Table {
   IntColumn get id => integer().autoIncrement()();

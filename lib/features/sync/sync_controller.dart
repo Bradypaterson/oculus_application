@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/backend_config.dart';
 import '../auth/auth_controller.dart';
+import '../moisture/moisture_repository.dart';
 import '../notifications/job_alerts.dart';
 import 'sync_service.dart';
 
@@ -76,6 +77,12 @@ class SyncController extends Notifier<SyncState> {
 
     if (gen != _generation) return; // signed out or switched while syncing
     unawaited(ref.read(jobAlertsProvider).afterSync(user, news));
+    // Back in signal: readings from a basement get their weather.
+    if (error == null) {
+      unawaited(
+        ref.read(moistureRepositoryProvider).fillWeather(user.displayName),
+      );
+    }
     state = SyncState(
       lastSynced: error == null ? DateTime.now() : state.lastSynced,
       error: error,

@@ -12,6 +12,8 @@ import '../jobs/job_status.dart';
 import '../settings/company_settings.dart';
 import '../settings/preferences.dart';
 import '../settings/settings_repository.dart';
+import 'job_moisture_screen.dart';
+import 'moisture_repository.dart';
 import 'today_weather_card.dart';
 
 /// Home tile "Moisture Logs": today's weather where the phone is on top, then
@@ -133,6 +135,8 @@ class _JobDetails extends ConsumerWidget {
     final units = ref.watch(unitsProvider);
     final crew =
         ref.watch(jobCrewProvider(job.id)).value ?? const <JobAssignment>[];
+    final readings = ref.watch(jobMoistureProvider(job.id)).value ??
+        const <MoistureReading>[];
     final temp = job.weatherTempC;
     final humidity = job.weatherHumidity;
     final dew = job.weatherDewPointC;
@@ -170,6 +174,20 @@ class _JobDetails extends ConsumerWidget {
               const SizedBox(width: 6),
               Expanded(child: Text(job.jobStatus.label)),
             ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => JobMoistureScreen(jobId: job.id),
+              ),
+            ),
+            child: Text(
+              readings.isEmpty
+                  ? 'Add readings'
+                  : 'Readings (${readings.length})',
+              textAlign: TextAlign.center,
+            ),
           ),
           field(
             'Type',

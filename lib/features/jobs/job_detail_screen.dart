@@ -10,6 +10,8 @@ import '../consent/homeowner_consent.dart';
 import '../equipment/equipment_repository.dart';
 import '../equipment/job_equipment_screen.dart';
 import '../items/affected_item_repository.dart';
+import '../moisture/job_moisture_screen.dart';
+import '../moisture/moisture_repository.dart';
 import '../photos/job_photos_screen.dart';
 import '../photos/job_photos_section.dart';
 import '../report/job_report_screen.dart';
@@ -388,6 +390,32 @@ class JobDetailScreen extends ConsumerWidget {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => JobEquipmentScreen(jobId: job.id),
+                ),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.water_drop_outlined),
+              title: const Text('Moisture readings'),
+              subtitle: Text(() {
+                final spots = moistureSpots(
+                  ref.watch(jobMoistureProvider(job.id)).value ??
+                      const <MoistureReading>[],
+                );
+                if (spots.isEmpty) return 'No readings yet';
+                final known = spots.where((s) => s.dry != null).length;
+                final dry = spots.where((s) => s.dry ?? false).length;
+                return [
+                  '${spots.length} spot${spots.length == 1 ? '' : 's'}',
+                  if (known > 0) '$dry of $known dry',
+                ].join(' • ');
+              }()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => JobMoistureScreen(jobId: job.id),
                 ),
               ),
             ),

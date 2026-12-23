@@ -9605,6 +9605,1061 @@ class SignaturesCompanion extends UpdateCompanion<Signature> {
   }
 }
 
+class $MoistureReadingsTable extends MoistureReadings
+    with TableInfo<$MoistureReadingsTable, MoistureReading> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MoistureReadingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _jobIdMeta = const VerificationMeta('jobId');
+  @override
+  late final GeneratedColumn<String> jobId = GeneratedColumn<String>(
+    'job_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES jobs (id)',
+    ),
+  );
+  static const VerificationMeta _roomNameMeta = const VerificationMeta(
+    'roomName',
+  );
+  @override
+  late final GeneratedColumn<String> roomName = GeneratedColumn<String>(
+    'room_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _spotMeta = const VerificationMeta('spot');
+  @override
+  late final GeneratedColumn<String> spot = GeneratedColumn<String>(
+    'spot',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _materialMeta = const VerificationMeta(
+    'material',
+  );
+  @override
+  late final GeneratedColumn<String> material = GeneratedColumn<String>(
+    'material',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<double> value = GeneratedColumn<double>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('percent'),
+  );
+  static const VerificationMeta _dryTargetMeta = const VerificationMeta(
+    'dryTarget',
+  );
+  @override
+  late final GeneratedColumn<double> dryTarget = GeneratedColumn<double>(
+    'dry_target',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _takenAtMeta = const VerificationMeta(
+    'takenAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> takenAt = GeneratedColumn<DateTime>(
+    'taken_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _takenByMeta = const VerificationMeta(
+    'takenBy',
+  );
+  @override
+  late final GeneratedColumn<String> takenBy = GeneratedColumn<String>(
+    'taken_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weatherTempCMeta = const VerificationMeta(
+    'weatherTempC',
+  );
+  @override
+  late final GeneratedColumn<double> weatherTempC = GeneratedColumn<double>(
+    'weather_temp_c',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weatherHumidityMeta = const VerificationMeta(
+    'weatherHumidity',
+  );
+  @override
+  late final GeneratedColumn<double> weatherHumidity = GeneratedColumn<double>(
+    'weather_humidity',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weatherDewPointCMeta = const VerificationMeta(
+    'weatherDewPointC',
+  );
+  @override
+  late final GeneratedColumn<double> weatherDewPointC = GeneratedColumn<double>(
+    'weather_dew_point_c',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weatherAtMeta = const VerificationMeta(
+    'weatherAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> weatherAt = GeneratedColumn<DateTime>(
+    'weather_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    jobId,
+    roomName,
+    spot,
+    material,
+    value,
+    unit,
+    dryTarget,
+    notes,
+    takenAt,
+    takenBy,
+    weatherTempC,
+    weatherHumidity,
+    weatherDewPointC,
+    weatherAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'moisture_readings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MoistureReading> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('job_id')) {
+      context.handle(
+        _jobIdMeta,
+        jobId.isAcceptableOrUnknown(data['job_id']!, _jobIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jobIdMeta);
+    }
+    if (data.containsKey('room_name')) {
+      context.handle(
+        _roomNameMeta,
+        roomName.isAcceptableOrUnknown(data['room_name']!, _roomNameMeta),
+      );
+    }
+    if (data.containsKey('spot')) {
+      context.handle(
+        _spotMeta,
+        spot.isAcceptableOrUnknown(data['spot']!, _spotMeta),
+      );
+    }
+    if (data.containsKey('material')) {
+      context.handle(
+        _materialMeta,
+        material.isAcceptableOrUnknown(data['material']!, _materialMeta),
+      );
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    }
+    if (data.containsKey('dry_target')) {
+      context.handle(
+        _dryTargetMeta,
+        dryTarget.isAcceptableOrUnknown(data['dry_target']!, _dryTargetMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('taken_at')) {
+      context.handle(
+        _takenAtMeta,
+        takenAt.isAcceptableOrUnknown(data['taken_at']!, _takenAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_takenAtMeta);
+    }
+    if (data.containsKey('taken_by')) {
+      context.handle(
+        _takenByMeta,
+        takenBy.isAcceptableOrUnknown(data['taken_by']!, _takenByMeta),
+      );
+    }
+    if (data.containsKey('weather_temp_c')) {
+      context.handle(
+        _weatherTempCMeta,
+        weatherTempC.isAcceptableOrUnknown(
+          data['weather_temp_c']!,
+          _weatherTempCMeta,
+        ),
+      );
+    }
+    if (data.containsKey('weather_humidity')) {
+      context.handle(
+        _weatherHumidityMeta,
+        weatherHumidity.isAcceptableOrUnknown(
+          data['weather_humidity']!,
+          _weatherHumidityMeta,
+        ),
+      );
+    }
+    if (data.containsKey('weather_dew_point_c')) {
+      context.handle(
+        _weatherDewPointCMeta,
+        weatherDewPointC.isAcceptableOrUnknown(
+          data['weather_dew_point_c']!,
+          _weatherDewPointCMeta,
+        ),
+      );
+    }
+    if (data.containsKey('weather_at')) {
+      context.handle(
+        _weatherAtMeta,
+        weatherAt.isAcceptableOrUnknown(data['weather_at']!, _weatherAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MoistureReading map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MoistureReading(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      jobId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}job_id'],
+      )!,
+      roomName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}room_name'],
+      ),
+      spot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}spot'],
+      ),
+      material: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}material'],
+      ),
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}value'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      )!,
+      dryTarget: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dry_target'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      takenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}taken_at'],
+      )!,
+      takenBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}taken_by'],
+      ),
+      weatherTempC: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weather_temp_c'],
+      ),
+      weatherHumidity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weather_humidity'],
+      ),
+      weatherDewPointC: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weather_dew_point_c'],
+      ),
+      weatherAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}weather_at'],
+      ),
+    );
+  }
+
+  @override
+  $MoistureReadingsTable createAlias(String alias) {
+    return $MoistureReadingsTable(attachedDatabase, alias);
+  }
+}
+
+class MoistureReading extends DataClass implements Insertable<MoistureReading> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String syncStatus;
+  final String jobId;
+  final String? roomName;
+  final String? spot;
+  final String? material;
+  final double value;
+  final String unit;
+  final double? dryTarget;
+  final String? notes;
+  final DateTime takenAt;
+  final String? takenBy;
+  final double? weatherTempC;
+  final double? weatherHumidity;
+  final double? weatherDewPointC;
+  final DateTime? weatherAt;
+  const MoistureReading({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.syncStatus,
+    required this.jobId,
+    this.roomName,
+    this.spot,
+    this.material,
+    required this.value,
+    required this.unit,
+    this.dryTarget,
+    this.notes,
+    required this.takenAt,
+    this.takenBy,
+    this.weatherTempC,
+    this.weatherHumidity,
+    this.weatherDewPointC,
+    this.weatherAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['sync_status'] = Variable<String>(syncStatus);
+    map['job_id'] = Variable<String>(jobId);
+    if (!nullToAbsent || roomName != null) {
+      map['room_name'] = Variable<String>(roomName);
+    }
+    if (!nullToAbsent || spot != null) {
+      map['spot'] = Variable<String>(spot);
+    }
+    if (!nullToAbsent || material != null) {
+      map['material'] = Variable<String>(material);
+    }
+    map['value'] = Variable<double>(value);
+    map['unit'] = Variable<String>(unit);
+    if (!nullToAbsent || dryTarget != null) {
+      map['dry_target'] = Variable<double>(dryTarget);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['taken_at'] = Variable<DateTime>(takenAt);
+    if (!nullToAbsent || takenBy != null) {
+      map['taken_by'] = Variable<String>(takenBy);
+    }
+    if (!nullToAbsent || weatherTempC != null) {
+      map['weather_temp_c'] = Variable<double>(weatherTempC);
+    }
+    if (!nullToAbsent || weatherHumidity != null) {
+      map['weather_humidity'] = Variable<double>(weatherHumidity);
+    }
+    if (!nullToAbsent || weatherDewPointC != null) {
+      map['weather_dew_point_c'] = Variable<double>(weatherDewPointC);
+    }
+    if (!nullToAbsent || weatherAt != null) {
+      map['weather_at'] = Variable<DateTime>(weatherAt);
+    }
+    return map;
+  }
+
+  MoistureReadingsCompanion toCompanion(bool nullToAbsent) {
+    return MoistureReadingsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      syncStatus: Value(syncStatus),
+      jobId: Value(jobId),
+      roomName: roomName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(roomName),
+      spot: spot == null && nullToAbsent ? const Value.absent() : Value(spot),
+      material: material == null && nullToAbsent
+          ? const Value.absent()
+          : Value(material),
+      value: Value(value),
+      unit: Value(unit),
+      dryTarget: dryTarget == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dryTarget),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      takenAt: Value(takenAt),
+      takenBy: takenBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(takenBy),
+      weatherTempC: weatherTempC == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weatherTempC),
+      weatherHumidity: weatherHumidity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weatherHumidity),
+      weatherDewPointC: weatherDewPointC == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weatherDewPointC),
+      weatherAt: weatherAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weatherAt),
+    );
+  }
+
+  factory MoistureReading.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MoistureReading(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      jobId: serializer.fromJson<String>(json['jobId']),
+      roomName: serializer.fromJson<String?>(json['roomName']),
+      spot: serializer.fromJson<String?>(json['spot']),
+      material: serializer.fromJson<String?>(json['material']),
+      value: serializer.fromJson<double>(json['value']),
+      unit: serializer.fromJson<String>(json['unit']),
+      dryTarget: serializer.fromJson<double?>(json['dryTarget']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      takenAt: serializer.fromJson<DateTime>(json['takenAt']),
+      takenBy: serializer.fromJson<String?>(json['takenBy']),
+      weatherTempC: serializer.fromJson<double?>(json['weatherTempC']),
+      weatherHumidity: serializer.fromJson<double?>(json['weatherHumidity']),
+      weatherDewPointC: serializer.fromJson<double?>(json['weatherDewPointC']),
+      weatherAt: serializer.fromJson<DateTime?>(json['weatherAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'jobId': serializer.toJson<String>(jobId),
+      'roomName': serializer.toJson<String?>(roomName),
+      'spot': serializer.toJson<String?>(spot),
+      'material': serializer.toJson<String?>(material),
+      'value': serializer.toJson<double>(value),
+      'unit': serializer.toJson<String>(unit),
+      'dryTarget': serializer.toJson<double?>(dryTarget),
+      'notes': serializer.toJson<String?>(notes),
+      'takenAt': serializer.toJson<DateTime>(takenAt),
+      'takenBy': serializer.toJson<String?>(takenBy),
+      'weatherTempC': serializer.toJson<double?>(weatherTempC),
+      'weatherHumidity': serializer.toJson<double?>(weatherHumidity),
+      'weatherDewPointC': serializer.toJson<double?>(weatherDewPointC),
+      'weatherAt': serializer.toJson<DateTime?>(weatherAt),
+    };
+  }
+
+  MoistureReading copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? syncStatus,
+    String? jobId,
+    Value<String?> roomName = const Value.absent(),
+    Value<String?> spot = const Value.absent(),
+    Value<String?> material = const Value.absent(),
+    double? value,
+    String? unit,
+    Value<double?> dryTarget = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+    DateTime? takenAt,
+    Value<String?> takenBy = const Value.absent(),
+    Value<double?> weatherTempC = const Value.absent(),
+    Value<double?> weatherHumidity = const Value.absent(),
+    Value<double?> weatherDewPointC = const Value.absent(),
+    Value<DateTime?> weatherAt = const Value.absent(),
+  }) => MoistureReading(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    jobId: jobId ?? this.jobId,
+    roomName: roomName.present ? roomName.value : this.roomName,
+    spot: spot.present ? spot.value : this.spot,
+    material: material.present ? material.value : this.material,
+    value: value ?? this.value,
+    unit: unit ?? this.unit,
+    dryTarget: dryTarget.present ? dryTarget.value : this.dryTarget,
+    notes: notes.present ? notes.value : this.notes,
+    takenAt: takenAt ?? this.takenAt,
+    takenBy: takenBy.present ? takenBy.value : this.takenBy,
+    weatherTempC: weatherTempC.present ? weatherTempC.value : this.weatherTempC,
+    weatherHumidity: weatherHumidity.present
+        ? weatherHumidity.value
+        : this.weatherHumidity,
+    weatherDewPointC: weatherDewPointC.present
+        ? weatherDewPointC.value
+        : this.weatherDewPointC,
+    weatherAt: weatherAt.present ? weatherAt.value : this.weatherAt,
+  );
+  MoistureReading copyWithCompanion(MoistureReadingsCompanion data) {
+    return MoistureReading(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      jobId: data.jobId.present ? data.jobId.value : this.jobId,
+      roomName: data.roomName.present ? data.roomName.value : this.roomName,
+      spot: data.spot.present ? data.spot.value : this.spot,
+      material: data.material.present ? data.material.value : this.material,
+      value: data.value.present ? data.value.value : this.value,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      dryTarget: data.dryTarget.present ? data.dryTarget.value : this.dryTarget,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
+      takenBy: data.takenBy.present ? data.takenBy.value : this.takenBy,
+      weatherTempC: data.weatherTempC.present
+          ? data.weatherTempC.value
+          : this.weatherTempC,
+      weatherHumidity: data.weatherHumidity.present
+          ? data.weatherHumidity.value
+          : this.weatherHumidity,
+      weatherDewPointC: data.weatherDewPointC.present
+          ? data.weatherDewPointC.value
+          : this.weatherDewPointC,
+      weatherAt: data.weatherAt.present ? data.weatherAt.value : this.weatherAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MoistureReading(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('jobId: $jobId, ')
+          ..write('roomName: $roomName, ')
+          ..write('spot: $spot, ')
+          ..write('material: $material, ')
+          ..write('value: $value, ')
+          ..write('unit: $unit, ')
+          ..write('dryTarget: $dryTarget, ')
+          ..write('notes: $notes, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('takenBy: $takenBy, ')
+          ..write('weatherTempC: $weatherTempC, ')
+          ..write('weatherHumidity: $weatherHumidity, ')
+          ..write('weatherDewPointC: $weatherDewPointC, ')
+          ..write('weatherAt: $weatherAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    syncStatus,
+    jobId,
+    roomName,
+    spot,
+    material,
+    value,
+    unit,
+    dryTarget,
+    notes,
+    takenAt,
+    takenBy,
+    weatherTempC,
+    weatherHumidity,
+    weatherDewPointC,
+    weatherAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MoistureReading &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.syncStatus == this.syncStatus &&
+          other.jobId == this.jobId &&
+          other.roomName == this.roomName &&
+          other.spot == this.spot &&
+          other.material == this.material &&
+          other.value == this.value &&
+          other.unit == this.unit &&
+          other.dryTarget == this.dryTarget &&
+          other.notes == this.notes &&
+          other.takenAt == this.takenAt &&
+          other.takenBy == this.takenBy &&
+          other.weatherTempC == this.weatherTempC &&
+          other.weatherHumidity == this.weatherHumidity &&
+          other.weatherDewPointC == this.weatherDewPointC &&
+          other.weatherAt == this.weatherAt);
+}
+
+class MoistureReadingsCompanion extends UpdateCompanion<MoistureReading> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> syncStatus;
+  final Value<String> jobId;
+  final Value<String?> roomName;
+  final Value<String?> spot;
+  final Value<String?> material;
+  final Value<double> value;
+  final Value<String> unit;
+  final Value<double?> dryTarget;
+  final Value<String?> notes;
+  final Value<DateTime> takenAt;
+  final Value<String?> takenBy;
+  final Value<double?> weatherTempC;
+  final Value<double?> weatherHumidity;
+  final Value<double?> weatherDewPointC;
+  final Value<DateTime?> weatherAt;
+  final Value<int> rowid;
+  const MoistureReadingsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.jobId = const Value.absent(),
+    this.roomName = const Value.absent(),
+    this.spot = const Value.absent(),
+    this.material = const Value.absent(),
+    this.value = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.dryTarget = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.takenAt = const Value.absent(),
+    this.takenBy = const Value.absent(),
+    this.weatherTempC = const Value.absent(),
+    this.weatherHumidity = const Value.absent(),
+    this.weatherDewPointC = const Value.absent(),
+    this.weatherAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MoistureReadingsCompanion.insert({
+    required String id,
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    required String jobId,
+    this.roomName = const Value.absent(),
+    this.spot = const Value.absent(),
+    this.material = const Value.absent(),
+    required double value,
+    this.unit = const Value.absent(),
+    this.dryTarget = const Value.absent(),
+    this.notes = const Value.absent(),
+    required DateTime takenAt,
+    this.takenBy = const Value.absent(),
+    this.weatherTempC = const Value.absent(),
+    this.weatherHumidity = const Value.absent(),
+    this.weatherDewPointC = const Value.absent(),
+    this.weatherAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       jobId = Value(jobId),
+       value = Value(value),
+       takenAt = Value(takenAt);
+  static Insertable<MoistureReading> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? syncStatus,
+    Expression<String>? jobId,
+    Expression<String>? roomName,
+    Expression<String>? spot,
+    Expression<String>? material,
+    Expression<double>? value,
+    Expression<String>? unit,
+    Expression<double>? dryTarget,
+    Expression<String>? notes,
+    Expression<DateTime>? takenAt,
+    Expression<String>? takenBy,
+    Expression<double>? weatherTempC,
+    Expression<double>? weatherHumidity,
+    Expression<double>? weatherDewPointC,
+    Expression<DateTime>? weatherAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (jobId != null) 'job_id': jobId,
+      if (roomName != null) 'room_name': roomName,
+      if (spot != null) 'spot': spot,
+      if (material != null) 'material': material,
+      if (value != null) 'value': value,
+      if (unit != null) 'unit': unit,
+      if (dryTarget != null) 'dry_target': dryTarget,
+      if (notes != null) 'notes': notes,
+      if (takenAt != null) 'taken_at': takenAt,
+      if (takenBy != null) 'taken_by': takenBy,
+      if (weatherTempC != null) 'weather_temp_c': weatherTempC,
+      if (weatherHumidity != null) 'weather_humidity': weatherHumidity,
+      if (weatherDewPointC != null) 'weather_dew_point_c': weatherDewPointC,
+      if (weatherAt != null) 'weather_at': weatherAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MoistureReadingsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? syncStatus,
+    Value<String>? jobId,
+    Value<String?>? roomName,
+    Value<String?>? spot,
+    Value<String?>? material,
+    Value<double>? value,
+    Value<String>? unit,
+    Value<double?>? dryTarget,
+    Value<String?>? notes,
+    Value<DateTime>? takenAt,
+    Value<String?>? takenBy,
+    Value<double?>? weatherTempC,
+    Value<double?>? weatherHumidity,
+    Value<double?>? weatherDewPointC,
+    Value<DateTime?>? weatherAt,
+    Value<int>? rowid,
+  }) {
+    return MoistureReadingsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      jobId: jobId ?? this.jobId,
+      roomName: roomName ?? this.roomName,
+      spot: spot ?? this.spot,
+      material: material ?? this.material,
+      value: value ?? this.value,
+      unit: unit ?? this.unit,
+      dryTarget: dryTarget ?? this.dryTarget,
+      notes: notes ?? this.notes,
+      takenAt: takenAt ?? this.takenAt,
+      takenBy: takenBy ?? this.takenBy,
+      weatherTempC: weatherTempC ?? this.weatherTempC,
+      weatherHumidity: weatherHumidity ?? this.weatherHumidity,
+      weatherDewPointC: weatherDewPointC ?? this.weatherDewPointC,
+      weatherAt: weatherAt ?? this.weatherAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (jobId.present) {
+      map['job_id'] = Variable<String>(jobId.value);
+    }
+    if (roomName.present) {
+      map['room_name'] = Variable<String>(roomName.value);
+    }
+    if (spot.present) {
+      map['spot'] = Variable<String>(spot.value);
+    }
+    if (material.present) {
+      map['material'] = Variable<String>(material.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<double>(value.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (dryTarget.present) {
+      map['dry_target'] = Variable<double>(dryTarget.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (takenAt.present) {
+      map['taken_at'] = Variable<DateTime>(takenAt.value);
+    }
+    if (takenBy.present) {
+      map['taken_by'] = Variable<String>(takenBy.value);
+    }
+    if (weatherTempC.present) {
+      map['weather_temp_c'] = Variable<double>(weatherTempC.value);
+    }
+    if (weatherHumidity.present) {
+      map['weather_humidity'] = Variable<double>(weatherHumidity.value);
+    }
+    if (weatherDewPointC.present) {
+      map['weather_dew_point_c'] = Variable<double>(weatherDewPointC.value);
+    }
+    if (weatherAt.present) {
+      map['weather_at'] = Variable<DateTime>(weatherAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MoistureReadingsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('jobId: $jobId, ')
+          ..write('roomName: $roomName, ')
+          ..write('spot: $spot, ')
+          ..write('material: $material, ')
+          ..write('value: $value, ')
+          ..write('unit: $unit, ')
+          ..write('dryTarget: $dryTarget, ')
+          ..write('notes: $notes, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('takenBy: $takenBy, ')
+          ..write('weatherTempC: $weatherTempC, ')
+          ..write('weatherHumidity: $weatherHumidity, ')
+          ..write('weatherDewPointC: $weatherDewPointC, ')
+          ..write('weatherAt: $weatherAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9620,6 +10675,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TimeEntriesTable timeEntries = $TimeEntriesTable(this);
   late final $EquipmentLogsTable equipmentLogs = $EquipmentLogsTable(this);
   late final $SignaturesTable signatures = $SignaturesTable(this);
+  late final $MoistureReadingsTable moistureReadings = $MoistureReadingsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9636,6 +10694,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     timeEntries,
     equipmentLogs,
     signatures,
+    moistureReadings,
   ];
 }
 
@@ -9854,6 +10913,26 @@ final class $$JobsTableReferences
     ).filter((f) => f.jobId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_signaturesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MoistureReadingsTable, List<MoistureReading>>
+  _moistureReadingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.moistureReadings,
+    aliasName: 'jobs__id__moisture_readings__job_id',
+  );
+
+  $$MoistureReadingsTableProcessedTableManager get moistureReadingsRefs {
+    final manager = $$MoistureReadingsTableTableManager(
+      $_db,
+      $_db.moistureReadings,
+    ).filter((f) => f.jobId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _moistureReadingsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -10209,6 +11288,31 @@ class $$JobsTableFilterComposer extends Composer<_$AppDatabase, $JobsTable> {
           }) => $$SignaturesTableFilterComposer(
             $db: $db,
             $table: $db.signatures,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> moistureReadingsRefs(
+    Expression<bool> Function($$MoistureReadingsTableFilterComposer f) f,
+  ) {
+    final $$MoistureReadingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.moistureReadings,
+      getReferencedColumn: (t) => t.jobId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MoistureReadingsTableFilterComposer(
+            $db: $db,
+            $table: $db.moistureReadings,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10709,6 +11813,31 @@ class $$JobsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> moistureReadingsRefs<T extends Object>(
+    Expression<T> Function($$MoistureReadingsTableAnnotationComposer a) f,
+  ) {
+    final $$MoistureReadingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.moistureReadings,
+      getReferencedColumn: (t) => t.jobId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MoistureReadingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.moistureReadings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$JobsTableTableManager
@@ -10733,6 +11862,7 @@ class $$JobsTableTableManager
             bool customerSelectionsRefs,
             bool equipmentLogsRefs,
             bool signaturesRefs,
+            bool moistureReadingsRefs,
           })
         > {
   $$JobsTableTableManager(_$AppDatabase db, $JobsTable table)
@@ -10896,6 +12026,7 @@ class $$JobsTableTableManager
                 customerSelectionsRefs = false,
                 equipmentLogsRefs = false,
                 signaturesRefs = false,
+                moistureReadingsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -10908,6 +12039,7 @@ class $$JobsTableTableManager
                     if (customerSelectionsRefs) db.customerSelections,
                     if (equipmentLogsRefs) db.equipmentLogs,
                     if (signaturesRefs) db.signatures,
+                    if (moistureReadingsRefs) db.moistureReadings,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -11058,6 +12190,25 @@ class $$JobsTableTableManager
                           referencedColumn: 'job_id',
                           typedResults: items,
                         ),
+                      if (moistureReadingsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Job,
+                          $JobsTable,
+                          MoistureReading,
+                          $MoistureReadingsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$JobsTableReferences
+                              ._moistureReadingsRefsTable(db),
+                          managerFromTypedResult: (p0) => $$JobsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).moistureReadingsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'job_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11087,6 +12238,7 @@ typedef $$JobsTableProcessedTableManager =
         bool customerSelectionsRefs,
         bool equipmentLogsRefs,
         bool signaturesRefs,
+        bool moistureReadingsRefs,
       })
     >;
 typedef $$RoomsTableCreateCompanionBuilder = RoomsCompanion Function({
@@ -16127,6 +17279,602 @@ typedef $$SignaturesTableProcessedTableManager =
       Signature,
       PrefetchHooks Function({bool jobId})
     >;
+typedef $$MoistureReadingsTableCreateCompanionBuilder =
+    MoistureReadingsCompanion Function({
+      required String id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> syncStatus,
+      required String jobId,
+      Value<String?> roomName,
+      Value<String?> spot,
+      Value<String?> material,
+      required double value,
+      Value<String> unit,
+      Value<double?> dryTarget,
+      Value<String?> notes,
+      required DateTime takenAt,
+      Value<String?> takenBy,
+      Value<double?> weatherTempC,
+      Value<double?> weatherHumidity,
+      Value<double?> weatherDewPointC,
+      Value<DateTime?> weatherAt,
+      Value<int> rowid,
+    });
+typedef $$MoistureReadingsTableUpdateCompanionBuilder =
+    MoistureReadingsCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> syncStatus,
+      Value<String> jobId,
+      Value<String?> roomName,
+      Value<String?> spot,
+      Value<String?> material,
+      Value<double> value,
+      Value<String> unit,
+      Value<double?> dryTarget,
+      Value<String?> notes,
+      Value<DateTime> takenAt,
+      Value<String?> takenBy,
+      Value<double?> weatherTempC,
+      Value<double?> weatherHumidity,
+      Value<double?> weatherDewPointC,
+      Value<DateTime?> weatherAt,
+      Value<int> rowid,
+    });
+
+final class $$MoistureReadingsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $MoistureReadingsTable, MoistureReading> {
+  $$MoistureReadingsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $JobsTable _jobIdTable(_$AppDatabase db) =>
+      db.jobs.createAlias('moisture_readings__job_id__jobs__id');
+
+  $$JobsTableProcessedTableManager get jobId {
+    final $_column = $_itemColumn<String>('job_id')!;
+
+    final manager = $$JobsTableTableManager(
+      $_db,
+      $_db.jobs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_jobIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MoistureReadingsTableFilterComposer
+    extends Composer<_$AppDatabase, $MoistureReadingsTable> {
+  $$MoistureReadingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get roomName => $composableBuilder(
+    column: $table.roomName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get spot => $composableBuilder(
+    column: $table.spot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get material => $composableBuilder(
+    column: $table.material,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dryTarget => $composableBuilder(
+    column: $table.dryTarget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get takenAt => $composableBuilder(
+    column: $table.takenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get takenBy => $composableBuilder(
+    column: $table.takenBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weatherTempC => $composableBuilder(
+    column: $table.weatherTempC,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weatherHumidity => $composableBuilder(
+    column: $table.weatherHumidity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weatherDewPointC => $composableBuilder(
+    column: $table.weatherDewPointC,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get weatherAt => $composableBuilder(
+    column: $table.weatherAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$JobsTableFilterComposer get jobId {
+    final $$JobsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableFilterComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MoistureReadingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MoistureReadingsTable> {
+  $$MoistureReadingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get roomName => $composableBuilder(
+    column: $table.roomName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get spot => $composableBuilder(
+    column: $table.spot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get material => $composableBuilder(
+    column: $table.material,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get dryTarget => $composableBuilder(
+    column: $table.dryTarget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get takenAt => $composableBuilder(
+    column: $table.takenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get takenBy => $composableBuilder(
+    column: $table.takenBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weatherTempC => $composableBuilder(
+    column: $table.weatherTempC,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weatherHumidity => $composableBuilder(
+    column: $table.weatherHumidity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weatherDewPointC => $composableBuilder(
+    column: $table.weatherDewPointC,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get weatherAt => $composableBuilder(
+    column: $table.weatherAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$JobsTableOrderingComposer get jobId {
+    final $$JobsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableOrderingComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MoistureReadingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MoistureReadingsTable> {
+  $$MoistureReadingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get roomName =>
+      $composableBuilder(column: $table.roomName, builder: (column) => column);
+
+  GeneratedColumn<String> get spot =>
+      $composableBuilder(column: $table.spot, builder: (column) => column);
+
+  GeneratedColumn<String> get material =>
+      $composableBuilder(column: $table.material, builder: (column) => column);
+
+  GeneratedColumn<double> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<double> get dryTarget =>
+      $composableBuilder(column: $table.dryTarget, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => column);
+
+  GeneratedColumn<String> get takenBy =>
+      $composableBuilder(column: $table.takenBy, builder: (column) => column);
+
+  GeneratedColumn<double> get weatherTempC => $composableBuilder(
+    column: $table.weatherTempC,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get weatherHumidity => $composableBuilder(
+    column: $table.weatherHumidity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get weatherDewPointC => $composableBuilder(
+    column: $table.weatherDewPointC,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get weatherAt =>
+      $composableBuilder(column: $table.weatherAt, builder: (column) => column);
+
+  $$JobsTableAnnotationComposer get jobId {
+    final $$JobsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.jobId,
+      referencedTable: $db.jobs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$JobsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.jobs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MoistureReadingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MoistureReadingsTable,
+          MoistureReading,
+          $$MoistureReadingsTableFilterComposer,
+          $$MoistureReadingsTableOrderingComposer,
+          $$MoistureReadingsTableAnnotationComposer,
+          $$MoistureReadingsTableCreateCompanionBuilder,
+          $$MoistureReadingsTableUpdateCompanionBuilder,
+          (MoistureReading, $$MoistureReadingsTableReferences),
+          MoistureReading,
+          PrefetchHooks Function({bool jobId})
+        > {
+  $$MoistureReadingsTableTableManager(
+    _$AppDatabase db,
+    $MoistureReadingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MoistureReadingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MoistureReadingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MoistureReadingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<String> jobId = const Value.absent(),
+                Value<String?> roomName = const Value.absent(),
+                Value<String?> spot = const Value.absent(),
+                Value<String?> material = const Value.absent(),
+                Value<double> value = const Value.absent(),
+                Value<String> unit = const Value.absent(),
+                Value<double?> dryTarget = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> takenAt = const Value.absent(),
+                Value<String?> takenBy = const Value.absent(),
+                Value<double?> weatherTempC = const Value.absent(),
+                Value<double?> weatherHumidity = const Value.absent(),
+                Value<double?> weatherDewPointC = const Value.absent(),
+                Value<DateTime?> weatherAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MoistureReadingsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                jobId: jobId,
+                roomName: roomName,
+                spot: spot,
+                material: material,
+                value: value,
+                unit: unit,
+                dryTarget: dryTarget,
+                notes: notes,
+                takenAt: takenAt,
+                takenBy: takenBy,
+                weatherTempC: weatherTempC,
+                weatherHumidity: weatherHumidity,
+                weatherDewPointC: weatherDewPointC,
+                weatherAt: weatherAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                required String jobId,
+                Value<String?> roomName = const Value.absent(),
+                Value<String?> spot = const Value.absent(),
+                Value<String?> material = const Value.absent(),
+                required double value,
+                Value<String> unit = const Value.absent(),
+                Value<double?> dryTarget = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                required DateTime takenAt,
+                Value<String?> takenBy = const Value.absent(),
+                Value<double?> weatherTempC = const Value.absent(),
+                Value<double?> weatherHumidity = const Value.absent(),
+                Value<double?> weatherDewPointC = const Value.absent(),
+                Value<DateTime?> weatherAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MoistureReadingsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                syncStatus: syncStatus,
+                jobId: jobId,
+                roomName: roomName,
+                spot: spot,
+                material: material,
+                value: value,
+                unit: unit,
+                dryTarget: dryTarget,
+                notes: notes,
+                takenAt: takenAt,
+                takenBy: takenBy,
+                weatherTempC: weatherTempC,
+                weatherHumidity: weatherHumidity,
+                weatherDewPointC: weatherDewPointC,
+                weatherAt: weatherAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MoistureReadingsTable, MoistureReading>(table),
+                  $$MoistureReadingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({jobId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (jobId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.jobId,
+                        referencedTable: $$MoistureReadingsTableReferences
+                            ._jobIdTable(db),
+                        referencedColumn: $$MoistureReadingsTableReferences
+                            ._jobIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MoistureReadingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MoistureReadingsTable,
+      MoistureReading,
+      $$MoistureReadingsTableFilterComposer,
+      $$MoistureReadingsTableOrderingComposer,
+      $$MoistureReadingsTableAnnotationComposer,
+      $$MoistureReadingsTableCreateCompanionBuilder,
+      $$MoistureReadingsTableUpdateCompanionBuilder,
+      (MoistureReading, $$MoistureReadingsTableReferences),
+      MoistureReading,
+      PrefetchHooks Function({bool jobId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16152,4 +17900,6 @@ class $AppDatabaseManager {
       $$EquipmentLogsTableTableManager(_db, _db.equipmentLogs);
   $$SignaturesTableTableManager get signatures =>
       $$SignaturesTableTableManager(_db, _db.signatures);
+  $$MoistureReadingsTableTableManager get moistureReadings =>
+      $$MoistureReadingsTableTableManager(_db, _db.moistureReadings);
 }

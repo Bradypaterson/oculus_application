@@ -12,6 +12,7 @@ import '../../data/database/app_database.dart';
 import '../equipment/equipment_repository.dart';
 import '../items/affected_item_repository.dart';
 import '../jobs/job_address.dart';
+import '../moisture/moisture_repository.dart';
 import '../photos/photo_repository.dart';
 import '../rooms/room_pdf.dart';
 import '../selections/selection_repository.dart';
@@ -27,6 +28,7 @@ class ReportContent {
     this.rooms = const [],
     this.items = const [],
     this.equipment = const [],
+    this.moisture = const [],
     this.selections = const [],
     this.photos = const [],
     this.signatures = const [],
@@ -41,6 +43,7 @@ class ReportContent {
   final List<Room> rooms;
   final List<AffectedItem> items;
   final List<EquipmentLog> equipment;
+  final List<MoistureReading> moisture;
   final List<CustomerSelection> selections;
   final List<Photo> photos;
   final List<Signature> signatures;
@@ -332,6 +335,48 @@ Future<ReportResult> buildJobReport(
           pw.Text(
             'Each started 24 hours on site counts as one day. Days for '
             'equipment still on site run to ${_dayTime.format(now)}.',
+            style: _muted,
+          ),
+        ],
+        if (c.moisture.isNotEmpty) ...[
+          heading('Moisture readings'),
+          table(
+            [
+              'Room and spot',
+              'Material',
+              'Taken',
+              'Reading',
+              'Dry target',
+              'Outside',
+              'By',
+              'Note',
+            ],
+            [
+              // Each spot together, oldest first, so it reads as it dried.
+              for (final s in moistureSpots(c.moisture))
+                for (final r in s.readings.reversed)
+                  [
+                    [r.roomName, r.spot].whereType<String>().join(', '),
+                    r.material ?? '',
+                    _dayTime.format(r.takenAt.toLocal()),
+                    moistureValue(r.value, r.unit),
+                    r.dryTarget == null
+                        ? ''
+                        : moistureValue(r.dryTarget!, r.unit),
+                    r.weatherAt == null
+                        ? ''
+                        : '${r.weatherTempC!.toStringAsFixed(1)} \u00B0C, '
+                            '${r.weatherHumidity!.round()}%',
+                    r.takenBy ?? '',
+                    r.notes ?? '',
+                  ],
+            ],
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            'Readings without a % are on the meter\'s own scale. Outside is the '
+            'temperature and humidity at the property when it was read.'
+            '${c.moisture.any((r) => r.weatherAt != null) ? ' Weather data: MET Norway, CC BY 4.0 (creativecommons.org/licenses/by/4.0).' : ''}',
             style: _muted,
           ),
         ],

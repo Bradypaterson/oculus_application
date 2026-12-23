@@ -17,6 +17,7 @@ part 'app_database.g.dart';
   TimeEntries,
   EquipmentLogs,
   Signatures,
+  MoistureReadings,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'oculus'));
@@ -32,8 +33,9 @@ class AppDatabase extends _$AppDatabase {
   /// 9 = homeowner consent on jobs, room notes
   /// 10 = check in / check out
   /// 11 = equipment, signatures, job on check-ins
+  /// 12 = moisture readings
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// Removes every row from every table. Used when a different company signs
   /// in on this device. Children first, because of foreign keys.
@@ -42,6 +44,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(timeEntries).go();
       await delete(equipmentLogs).go();
       await delete(signatures).go();
+      await delete(moistureReadings).go();
       await delete(checklistItems).go();
       await delete(photos).go();
       await delete(affectedItems).go();
@@ -121,6 +124,9 @@ class AppDatabase extends _$AppDatabase {
             if (from >= 10) await m.addColumn(timeEntries, timeEntries.jobId);
             await m.createTable(equipmentLogs);
             await m.createTable(signatures);
+          }
+          if (from < 12) {
+            await m.createTable(moistureReadings);
           }
         },
         beforeOpen: (details) async {

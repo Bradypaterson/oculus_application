@@ -7,6 +7,7 @@ import '../auth/auth_controller.dart';
 import '../equipment/equipment_repository.dart';
 import '../items/affected_item_repository.dart';
 import '../jobs/job_repository.dart';
+import '../moisture/moisture_repository.dart';
 import '../photos/photo_repository.dart';
 import '../rooms/room_repository.dart';
 import '../selections/selection_repository.dart';
@@ -19,6 +20,7 @@ enum _Part {
   rooms('Rooms and measurements'),
   items('Affected items'),
   equipment('Equipment and days'),
+  moisture('Moisture readings'),
   photos('Photos'),
   forms('Signed forms'),
   selections('Customer selections'),
@@ -44,6 +46,7 @@ class _JobReportScreenState extends ConsumerState<JobReportScreen> {
     _Part.rooms,
     _Part.items,
     _Part.equipment,
+    _Part.moisture,
     _Part.photos,
     _Part.forms,
   };
@@ -73,6 +76,7 @@ class _JobReportScreenState extends ConsumerState<JobReportScreen> {
           rooms: part<Room>(_Part.rooms),
           items: part<AffectedItem>(_Part.items),
           equipment: part<EquipmentLog>(_Part.equipment),
+          moisture: part<MoistureReading>(_Part.moisture),
           selections: part<CustomerSelection>(_Part.selections),
           photos: photos,
           signatures: part<Signature>(_Part.forms),
@@ -136,6 +140,7 @@ class _JobReportScreenState extends ConsumerState<JobReportScreen> {
       _Part.rooms: ref.watch(jobRoomsProvider(id)).value ?? const [],
       _Part.items: ref.watch(jobItemsProvider(id)).value ?? const [],
       _Part.equipment: ref.watch(jobEquipmentProvider(id)).value ?? const [],
+      _Part.moisture: ref.watch(jobMoistureProvider(id)).value ?? const [],
       _Part.photos: photos.reversed.toList(), // oldest first
       _Part.forms:
           (ref.watch(jobSignaturesProvider(id)).value ?? const <Signature>[])

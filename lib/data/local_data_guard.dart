@@ -41,6 +41,7 @@ class LocalDataGuard {
     'customer_selections',
     'equipment_logs',
     'signatures',
+    'moisture_readings',
   ];
 
   Future<void> ensure(String companyId) async {
