@@ -28,7 +28,7 @@ Future<bool> ensureHomeownerConsent(
   final body = ref.read(settingsProvider).value?.forms.consent ??
       const FormTexts().consent;
 
-  final result = await Navigator.of(context).push<SignResult>(
+  final result = await Navigator.of(context, rootNavigator: true).push<SignResult>(
     MaterialPageRoute<SignResult>(
       builder: (_) => SignScreen(
         title: 'Homeowner consent',

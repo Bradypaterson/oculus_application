@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ import '../jobs/job_search.dart';
 import '../jobs/job_status.dart';
 import '../jobs/jobs_screen.dart';
 import '../moisture/moisture_logs_screen.dart';
+import '../moisture/today_weather_card.dart' show todayWeatherProvider;
 import '../notifications/job_alerts.dart';
 import '../photos/photo_repository.dart';
 import '../photos/photos_hub_screen.dart';
@@ -73,6 +75,28 @@ String _count(int n, String one, [String? many]) =>
       (canSeeAll ? pick(jobs) : null);
 }
 
+/// The admin screens this person may open.
+List<_AdminItem> _adminItems(AppUser user) => [
+      if (user.role.canManageUsers || user.isPlatformAdmin)
+        const _AdminItem('Manage Employees', 'Crew and roles',
+            Icons.groups_outlined, ManageUsersScreen()),
+      if (user.isPlatformAdmin)
+        const _AdminItem('Companies', 'Sign up, owners',
+            Icons.apartment_outlined, CompaniesScreen()),
+      if (user.role.canEditSettings || user.isPlatformAdmin)
+        const _AdminItem('Settings', 'Account, lists',
+            Icons.settings_outlined, SettingsScreen()),
+    ];
+
+/// The buttons in the bottom bar that keep a place of their own. Menu isn't one:
+/// it slides up over whichever is showing.
+enum _Tab { home, jobs, newJob, logs }
+
+/// The job form's name, so tapping "New job" again comes back to it.
+const _newJobForm = 'new-job';
+
+/// The bottom bar, and whatever it has open above it. The bar stays put: each
+/// button keeps its own screens, so switching never loses your place.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -81,8 +105,20 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  String _query = '';
+  final _navigators = {
+    for (final t in _Tab.values) t: GlobalKey<NavigatorState>(),
+  };
+
+  _Tab _tab = _Tab.home;
+
+  /// Built the first time they're tapped, then kept.
+  final _opened = {_Tab.home};
+  bool _menuOpen = false;
+  bool _newJobOpen = false;
+
   late final JobAlerts _alerts;
+
+  NavigatorState? get _navigator => _navigators[_tab]!.currentState;
 
   @override
   void initState() {
@@ -93,9 +129,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) return;
       _alerts.attach((jobId) {
         if (!mounted) return;
-        _open(jobId == timeClockPayload
+        final screen = jobId == timeClockPayload
             ? const MyHoursScreen()
-            : JobDetailScreen(jobId: jobId));
+            : JobDetailScreen(jobId: jobId);
+        // Something full screen is open (a photo, a signature): go on top of it.
+        final root = Navigator.of(context);
+        if (root.canPop()) {
+          root.push(MaterialPageRoute<void>(builder: (_) => screen));
+        } else {
+          _open(screen);
+        }
       });
     });
   }
@@ -106,8 +149,71 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
-  void _open(Widget screen) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => screen));
+  /// Opens a screen above the bar, under the button that is lit.
+  void _open(Widget screen) =>
+      _navigator?.push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  void _show(_Tab tab) => setState(() {
+        _tab = tab;
+        _opened.add(tab);
+      });
+
+  void _select(_Tab tab) {
+    if (tab == _tab) {
+      // Tapped again: back to its first screen, but never past unsaved changes
+      // that ask first, or a half-filled new job.
+      _navigator?.popUntil(
+        (r) =>
+            r.isFirst ||
+            r.settings.name == _newJobForm ||
+            r.popDisposition == RoutePopDisposition.doNotPop,
+      );
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    // The phone may have moved since Logs was last looked at.
+    if (tab == _Tab.logs) ref.invalidate(todayWeatherProvider);
+    _show(tab);
+  }
+
+  /// The job form, then the new job itself under Jobs.
+  Future<void> _newJob() async {
+    if (_newJobOpen) return _select(_Tab.newJob);
+    final from = _tab;
+    _newJobOpen = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _show(_Tab.newJob);
+    await WidgetsBinding.instance.endOfFrame;
+    final id = await _navigators[_Tab.newJob]!.currentState?.push<String>(
+          PageRouteBuilder<String>(
+            settings: const RouteSettings(name: _newJobForm),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (_, _, _) => const JobFormScreen(),
+          ),
+        );
+    _newJobOpen = false;
+    if (!mounted) return;
+    if (id == null) {
+      _show(from); // Backed out.
+      return;
+    }
+    _show(_Tab.jobs);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) _open(JobDetailScreen(jobId: id));
+  }
+
+  /// Android's back button: back one screen, then to Home, then out.
+  void _back() {
+    final navigator = _navigator;
+    if (navigator != null && navigator.canPop()) {
+      navigator.maybePop();
+    } else if (_tab != _Tab.home) {
+      _show(_Tab.home);
+    } else {
+      SystemNavigator.pop();
+    }
+  }
 
   /// Tries to upload first. If changes are still waiting (no signal), warns
   /// before signing out.
@@ -144,22 +250,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await ref.read(authControllerProvider.notifier).signOut();
   }
 
-  /// The admin screens this person may open.
-  List<_AdminItem> _adminItems(AppUser user) => [
-        if (user.role.canManageUsers || user.isPlatformAdmin)
-          const _AdminItem('Manage Users', 'Crew and roles',
-              Icons.groups_outlined, ManageUsersScreen()),
-        if (user.isPlatformAdmin)
-          const _AdminItem('Companies', 'Sign up, owners',
-              Icons.apartment_outlined, CompaniesScreen()),
-        if (user.role.canEditSettings || user.isPlatformAdmin)
-          const _AdminItem('Settings', 'Account, lists',
-              Icons.settings_outlined, SettingsScreen()),
-      ];
-
   Future<void> _openMenu(AppUser user) async {
+    final navigator = _navigator;
+    if (navigator == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _menuOpen = true);
     final action = await showModalBottomSheet<VoidCallback>(
-      context: context,
+      // Slides up above the bar, not over it.
+      context: navigator.context,
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
@@ -230,34 +328,182 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
-    if (mounted) action?.call();
+    if (!mounted) return;
+    setState(() => _menuOpen = false);
+    action?.call();
   }
+
+  Widget _firstScreen(_Tab tab) => switch (tab) {
+        _Tab.home => const _HomePage(),
+        _Tab.jobs => const JobsScreen(),
+        _Tab.newJob => const Scaffold(), // The form opens on top.
+        _Tab.logs => const MoistureLogsScreen(),
+      };
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).user;
     if (user == null) return const Scaffold();
+    final colors = AppColors.of(context);
 
-    final settings =
-        ref.watch(settingsProvider).value ?? CompanySettings.defaults();
-    final jobs = ref.watch(jobsProvider).value ?? const <Job>[];
-
-    final bar = <({IconData icon, String label, VoidCallback onTap})>[
-      (icon: Icons.home, label: 'Home', onTap: () {}),
+    bool lit(_Tab t) => !_menuOpen && _tab == t;
+    final bar = <({IconData icon, String label, bool lit, VoidCallback onTap})>[
+      (
+        icon: Icons.home_outlined,
+        label: 'Home',
+        lit: lit(_Tab.home),
+        onTap: () => _select(_Tab.home),
+      ),
       (
         icon: Icons.work_outline,
         label: 'Jobs',
-        onTap: () => _open(const JobsScreen()),
+        lit: lit(_Tab.jobs),
+        onTap: () => _select(_Tab.jobs),
       ),
       if (user.role.canQuickCreateJobs)
-        (icon: Icons.add_circle_outline, label: 'New job', onTap: _newJob),
+        (
+          icon: Icons.add_circle_outline,
+          label: 'New job',
+          lit: lit(_Tab.newJob),
+          onTap: _newJob,
+        ),
       (
         icon: Icons.description_outlined,
         label: 'Logs',
-        onTap: () => _open(const MoistureLogsScreen()),
+        lit: lit(_Tab.logs),
+        onTap: () => _select(_Tab.logs),
       ),
-      (icon: Icons.menu, label: 'Menu', onTap: () => _openMenu(user)),
+      (
+        icon: Icons.menu,
+        label: 'Menu',
+        lit: _menuOpen,
+        onTap: () => _openMenu(user),
+      ),
     ];
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        // The back button is handled above, so the screens inside must not
+        // tell the phone there is nothing to go back to.
+        body: NotificationListener<NavigationNotification>(
+          onNotification: (_) => true,
+          // Several of these have a round button. Without this, they would
+          // clash when a full-screen page opens.
+          child: HeroMode(
+            enabled: false,
+            child: IndexedStack(
+              index: _tab.index,
+              sizing: StackFit.expand,
+              children: [
+                for (final t in _Tab.values)
+                  if (_opened.contains(t))
+                    Navigator(
+                      key: _navigators[t],
+                      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                        settings: settings,
+                        builder: (_) => _firstScreen(t),
+                      ),
+                    )
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+          ),
+        ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.panel,
+            border: Border(top: BorderSide(color: colors.border)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 58,
+              child: Row(
+                children: [
+                  for (final b in bar)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: b.lit,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            onTap: () {
+                              final menuWasOpen = _menuOpen;
+                              if (menuWasOpen) _navigator?.pop();
+                              // Menu tapped twice just closes it.
+                              if (menuWasOpen && b.label == 'Menu') return;
+                              b.onTap();
+                            },
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      b.icon,
+                                      color: b.lit
+                                          ? colors.teal
+                                          : colors.textMuted,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      b.label,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: b.lit
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: b.lit
+                                            ? colors.teal
+                                            : colors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the Home button shows: search, today, and a way into everything.
+class _HomePage extends ConsumerStatefulWidget {
+  const _HomePage();
+
+  @override
+  ConsumerState<_HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<_HomePage> {
+  String _query = '';
+
+  void _open(Widget screen) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authControllerProvider).user;
+    if (user == null) return const Scaffold();
+    final settings =
+        ref.watch(settingsProvider).value ?? CompanySettings.defaults();
+    final jobs = ref.watch(jobsProvider).value ?? const <Job>[];
 
     return Scaffold(
       body: Column(
@@ -278,45 +524,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: FloatingActionButton.extended(
                 tooltip: 'Add a photo to a job',
                 backgroundColor: AppColors.yellow,
-                foregroundColor: const Color(0xFF241D00),
+                foregroundColor: AppColors.onYellow,
                 onPressed: () => quickCapture(context, ref),
-                icon: const Icon(Icons.photo_camera_outlined, size: 18),
                 label: const Text('Quick Capture'),
               ),
             )
           : null,
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.panel,
-        selectedItemColor: AppColors.teal,
-        unselectedItemColor: AppColors.textMuted,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        // The others open on top of Home, so Home is always the lit one.
-        currentIndex: 0,
-        onTap: (i) => bar[i].onTap(),
-        items: [
-          for (final b in bar)
-            BottomNavigationBarItem(icon: Icon(b.icon), label: b.label),
-        ],
-      ),
     );
-  }
-
-  /// The job form, then the new job itself.
-  Future<void> _newJob() async {
-    final id = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const JobFormScreen()),
-    );
-    if (id != null && mounted) _open(JobDetailScreen(jobId: id));
   }
 
   Widget _header(AppUser user) {
+    final colors = AppColors.of(context);
     final theme = Theme.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.panel,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: colors.panel,
+        border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: SafeArea(
         bottom: false,
@@ -341,7 +564,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textMuted),
+                                ?.copyWith(color: colors.textMuted),
                           ),
                       ],
                     ),
@@ -393,13 +616,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final job = shown[i];
         final urgent = settings.isUrgent(job.lossType);
         return ListTile(
-          leading: Icon(
-            urgent ? Icons.warning_amber_rounded : Icons.work_outline,
-            color: urgent ? emergencyColor : AppColors.yellow,
+          title: Text(
+            job.clientName,
+            style: urgent ? const TextStyle(color: emergencyColor) : null,
           ),
-          title: Text(job.clientName),
-          subtitle: Text(job.propertyAddress),
-          trailing: const Icon(Icons.chevron_right),
+          subtitle: Text(
+            urgent ? 'EMERGENCY • ${job.propertyAddress}' : job.propertyAddress,
+          ),
           onTap: () => _open(JobDetailScreen(jobId: job.id)),
         );
       },
@@ -441,8 +664,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final tiles = [
       _HomeTile(
         title: 'Jobs',
-        icon: Icons.work_outline,
-        color: AppColors.yellow,
         line1: _count(active.length, 'active job'),
         line2: emergencies > 0
             ? _count(emergencies, 'emergency', 'emergencies')
@@ -452,8 +673,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       _HomeTile(
         title: 'Checklists',
-        icon: Icons.checklist,
-        color: AppColors.yellow,
         line1: '$openLists in progress',
         line2: stepsLeft == 0
             ? 'All steps done'
@@ -462,8 +681,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       _HomeTile(
         title: 'Photos',
-        icon: Icons.photo_camera_outlined,
-        color: AppColors.teal,
         line1: _count(photoTotal, 'photo'),
         line2: unlabeled == 0 ? 'All labeled' : '$unlabeled without a room',
         onTap: () => _open(const PhotosHubScreen()),
@@ -471,16 +688,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // Everyone can look; only the owner can add rooms.
       _HomeTile(
         title: 'Room Scanner',
-        icon: Icons.view_in_ar,
-        color: AppColors.teal,
         line1: _count(roomTotal, 'room'),
         line2: 'LiDAR and 3D plans',
         onTap: () => _open(const RoomScannerHubScreen()),
       ),
       _HomeTile(
         title: 'Equipment',
-        icon: Icons.air,
-        color: AppColors.teal,
         line1: '${equipmentOut.length} on site',
         line2: equipmentOut.isEmpty
             ? 'Air movers, dehumidifiers'
@@ -489,16 +702,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       _HomeTile(
         title: 'Moisture Logs',
-        icon: Icons.water_drop_outlined,
-        color: AppColors.teal,
         line1: "Today's weather",
         line2: 'Readings coming soon',
         onTap: () => _open(const MoistureLogsScreen()),
       ),
       _HomeTile(
         title: 'Selections',
-        icon: Icons.format_paint_outlined,
-        color: AppColors.textMuted,
         line1: _count(selectionTotal, 'selection'),
         line2: 'Flooring, tile, paint',
         onTap: () => _open(const SelectionsHubScreen()),
@@ -506,8 +715,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (user.role.canSeeHours)
         _HomeTile(
           title: 'Hours',
-          icon: Icons.schedule,
-          color: AppColors.yellow,
           line1: 'Team hours',
           line2: 'Pay periods and rates',
           onTap: () => _open(const HoursScreen()),
@@ -515,8 +722,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (user.role.canExportEstimates)
         _HomeTile(
           title: 'Estimates',
-          icon: Icons.request_quote_outlined,
-          color: AppColors.textMuted,
           line1: 'Scope and quantities',
           line2: 'Coming soon',
           onTap: () => ScaffoldMessenger.of(context).showSnackBar(
@@ -594,6 +799,8 @@ class _AdminItem {
   const _AdminItem(this.title, this.subtitle, this.icon, this.screen);
   final String title;
   final String subtitle;
+
+  /// Shown in the menu only.
   final IconData icon;
   final Widget screen;
 }
@@ -610,7 +817,7 @@ class _SectionTitle extends StatelessWidget {
           style: Theme.of(context)
               .textTheme
               .titleSmall
-              ?.copyWith(color: AppColors.textMuted),
+              ?.copyWith(color: AppColors.of(context).textMuted),
         ),
       );
 }
@@ -627,8 +834,6 @@ class _EmergencyBanner extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           dense: true,
-          leading:
-              const Icon(Icons.warning_amber_rounded, color: Colors.white),
           title: Text(
             _count(count, 'active emergency job'),
             style: const TextStyle(
@@ -637,7 +842,6 @@ class _EmergencyBanner extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          trailing: const Icon(Icons.chevron_right, color: Colors.white),
           onTap: onTap,
         ),
       );
@@ -664,6 +868,7 @@ class _FeaturedJobCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final theme = Theme.of(context);
     Widget line(String label, String value) => Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -709,7 +914,7 @@ class _FeaturedJobCard extends StatelessWidget {
                   '${now ? 'CURRENT JOB' : 'NEXT JOB'} • '
                   '${workType.toUpperCase()}',
                   style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.yellow,
+                    color: colors.accent,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -722,38 +927,27 @@ class _FeaturedJobCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.panelHigh,
+                    color: colors.panelHigh,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.assignment_outlined,
-                          size: 18, color: AppColors.yellow),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          [
-                            total == 0
-                                ? 'No checklist steps'
-                                : '$done of $total steps done',
-                            _count(photos, 'photo'),
-                          ].join(' • '),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    [
+                      total == 0
+                          ? 'No checklist steps'
+                          : '$done of $total steps done',
+                      _count(photos, 'photo'),
+                    ].join(' • '),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Center(
-                  child: OutlinedButton.icon(
+                  child: OutlinedButton(
                     onPressed: onTap,
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.arrow_forward, size: 18),
-                    label: const Text('View job'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.text,
-                      backgroundColor: AppColors.panelHigh,
+                      foregroundColor: colors.text,
+                      backgroundColor: colors.panelHigh,
                     ),
+                    child: const Text('View job'),
                   ),
                 ),
               ],
@@ -768,8 +962,6 @@ class _FeaturedJobCard extends StatelessWidget {
 class _HomeTile extends StatelessWidget {
   const _HomeTile({
     required this.title,
-    required this.icon,
-    required this.color,
     required this.line1,
     required this.line2,
     required this.onTap,
@@ -777,8 +969,6 @@ class _HomeTile extends StatelessWidget {
   });
 
   final String title;
-  final IconData icon;
-  final Color color;
   final String line1;
   final String line2;
 
@@ -788,6 +978,7 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
@@ -799,29 +990,21 @@ class _HomeTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(icon, color: color, size: 26),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    // Shrinks long names instead of cutting them off.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        title.toUpperCase(),
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ],
+              // Shrinks long names instead of cutting them off.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title.toUpperCase(),
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
               const SizedBox(height: 6),
               Text(line1, style: theme.textTheme.bodyMedium),
               Text(
                 line2,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: alert ? AppColors.alert : AppColors.textMuted,
+                  color: alert ? colors.alert : colors.textMuted,
                 ),
               ),
             ],
@@ -839,6 +1022,7 @@ class _AdminTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
@@ -849,8 +1033,6 @@ class _AdminTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           child: Column(
             children: [
-              Icon(item.icon, color: AppColors.textMuted, size: 28),
-              const SizedBox(height: 6),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -863,7 +1045,7 @@ class _AdminTile extends StatelessWidget {
                 item.subtitle,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textMuted),
+                    ?.copyWith(color: colors.textMuted),
               ),
             ],
           ),

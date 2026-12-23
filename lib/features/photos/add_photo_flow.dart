@@ -5,6 +5,7 @@ import '../auth/auth_controller.dart';
 import '../items/affected_item_repository.dart';
 import 'photo_capture.dart';
 import 'photo_details_dialog.dart';
+import 'photo_markup_screen.dart';
 import 'photo_repository.dart';
 
 /// Take or choose a photo, ask for room and notes (both optional), save it.
@@ -24,11 +25,19 @@ Future<void> addPhotoToJob(
     context,
     roomSuggestions: ref.read(roomSuggestionsProvider(jobId)),
     offerAffectedItem: true,
+    offerDrawing: true,
   );
   if (details == null) return;
 
   final user = ref.read(authControllerProvider).user;
   final photos = ref.read(photoRepositoryProvider);
+
+  Future<void> drawNext(String photoId) async {
+    final photo = details.draw ? await photos.getById(photoId) : null;
+    if (photo != null && context.mounted) {
+      await drawOnPhoto(context, photos, photo);
+    }
+  }
 
   final condition = details.itemCondition;
   if (condition != null) {
@@ -45,8 +54,9 @@ Future<void> addPhotoToJob(
       notes: details.notes,
       recordedBy: user?.displayName,
     );
+    final String photoId;
     try {
-      await photos.addFromFile(
+      photoId = await photos.addFromFile(
         jobId,
         path,
         category: details.category,
@@ -66,10 +76,11 @@ Future<void> addPhotoToJob(
     messenger.showSnackBar(
       const SnackBar(content: Text('Saved to Photos and Affected items')),
     );
+    await drawNext(photoId);
     return;
   }
 
-  await photos.addFromFile(
+  final photoId = await photos.addFromFile(
         jobId,
         path,
         category: details.category,
@@ -80,4 +91,5 @@ Future<void> addPhotoToJob(
   if (savedMessage != null) {
     messenger.showSnackBar(SnackBar(content: Text(savedMessage)));
   }
+  await drawNext(photoId);
 }

@@ -61,7 +61,7 @@ class _NewJobPhotosScreenState extends ConsumerState<NewJobPhotosScreen> {
           imageQuality: 80,
           maxWidth: 2400,
         );
-        return [if (file != null) file];
+        return [?file];
       });
 
   Future<void> _gallery() => _add(

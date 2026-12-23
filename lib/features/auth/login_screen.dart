@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/backend_config.dart';
 import 'auth_controller.dart';
+import 'reset_password_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -39,6 +40,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ref.read(authControllerProvider.notifier).signIn(
           _username.text,
           _password.text,
+          keepSignedIn: _keepSignedIn,
+        );
+  }
+
+  /// Resets the password by email, then signs straight in with the new one.
+  Future<void> _forgot() async {
+    final result = await Navigator.of(context)
+        .push<({String email, String password})>(
+      MaterialPageRoute<({String email, String password})>(
+        builder: (_) => ResetPasswordScreen(email: _username.text),
+      ),
+    );
+    if (!mounted) return;
+    if (result == null) {
+      // Backed out. If their code was already accepted, don't stay signed in.
+      await ref.read(authRepositoryProvider).signOut();
+      return;
+    }
+    _username.text = result.email;
+    _password.text = result.password;
+    ref.read(authControllerProvider.notifier).signIn(
+          result.email,
+          result.password,
           keepSignedIn: _keepSignedIn,
         );
   }
@@ -152,7 +176,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : const Text('Sign in'),
                       ),
                     ),
-                                        Text(
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: auth.busy ? null : _forgot,
+                      child: const Text('Forgot password?'),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
                       backendConfigured
                           ? 'Server: $supabaseUrl'
                           : 'DEV MODE: no Supabase keys loaded',

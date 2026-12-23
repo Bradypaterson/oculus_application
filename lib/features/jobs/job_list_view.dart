@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/database/app_database.dart';
 import 'job_status.dart';
 
@@ -285,7 +286,7 @@ class _JobCard extends StatelessWidget {
                             child: Text(
                               status.label,
                               style: TextStyle(
-                                color: status.color,
+                                color: readableOn(context, status.color),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),

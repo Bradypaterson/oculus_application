@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'core/app_theme.dart';
 import 'core/backend_config.dart';
+import 'core/light_mode.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
@@ -21,7 +22,13 @@ Future<void> main() async {
     );
   }
 
-  runApp(const ProviderScope(child: Oculus()));
+  final light = await loadLightMode();
+  runApp(
+    ProviderScope(
+      overrides: [savedLightModeProvider.overrideWithValue(light)],
+      child: const Oculus(),
+    ),
+  );
 }
 
 class Oculus extends ConsumerWidget {
@@ -30,6 +37,7 @@ class Oculus extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
+    final light = ref.watch(lightModeProvider);
     // Someone signed out: drop their reminders.
     ref.listen(authControllerProvider.select((s) => s.user?.id), (before, now) {
       if (before != null && now != before) ref.read(jobAlertsProvider).clear();
@@ -44,10 +52,11 @@ class Oculus extends ConsumerWidget {
 
     return MaterialApp(
       title: 'Oculus',
-      theme: buildAppTheme(),
-      // Light clock and battery icons on the dark background.
+      theme: buildAppTheme(light: light),
+      // The phone's clock and battery icons: dark on light, light on dark.
       builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value:
+            light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
         child: child!,
       ),
       home: home,

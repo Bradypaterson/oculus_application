@@ -322,6 +322,8 @@ class _Room3DPainter extends CustomPainter {
       old.pitch != pitch ||
       old.zoom != zoom ||
       old.labels != labels ||
+      old.lineColor != lineColor ||
+      old.textColor != textColor ||
       old.units != units ||
       old.plan != plan;
 }

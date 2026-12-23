@@ -98,6 +98,8 @@ class SignatureView extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(8),
+          // So the white box still has an edge in light mode.
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
         ),
         clipBehavior: Clip.antiAlias,
         child: CustomPaint(

@@ -32,6 +32,8 @@
 	<string>Oculus uses your location to show today's weather where you are.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Oculus uses the microphone for voice notes, only while you hold the talk button.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Oculus saves job photos you download to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Oculus lets you choose and upload photos for a job.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

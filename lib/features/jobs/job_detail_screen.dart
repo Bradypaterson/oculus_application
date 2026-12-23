@@ -23,6 +23,7 @@ import '../time/job_labour_card.dart';
 import '../rooms/job_rooms_screen.dart';
 import '../rooms/room_repository.dart';
 import 'job_address.dart';
+import 'job_contact_card.dart';
 import 'job_crew_section.dart';
 import 'job_form_screen.dart';
 import 'job_repository.dart';
@@ -310,6 +311,7 @@ class JobDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
+          JobContactCard(job: job, canManage: canManage),
           JobCrewSection(jobId: job.id),
           HomeownerConsentCard(job: job, canManage: canManage),
           if (canManage) SignedFormsCard(job: job),

@@ -2,12 +2,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/light_mode.dart';
 import '../../core/units.dart';
 import '../auth/auth_controller.dart';
 import '../notifications/job_alerts.dart';
 import '../time/time_repository.dart';
 import '../time/time_widgets.dart';
 import 'preferences.dart';
+
+/// Light or dark, for this phone. Changes as soon as it is tapped.
+class AppearanceCard extends ConsumerWidget {
+  const AppearanceCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final light = ref.watch(lightModeProvider);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        secondary: Icon(
+          light ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        ),
+        title: const Text('Light mode'),
+        subtitle: const Text('Easier to read in bright sun'),
+        value: light,
+        onChanged: (v) => ref.read(lightModeProvider.notifier).set(v),
+      ),
+    );
+  }
+}
 
 /// Feet or metres, °C or °F. Saved as soon as it is tapped.
 class UnitsCard extends ConsumerWidget {

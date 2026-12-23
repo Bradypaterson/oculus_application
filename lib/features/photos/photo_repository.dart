@@ -167,6 +167,34 @@ class PhotoRepository {
     return id;
   }
 
+  /// Saves [jpg], a drawn-on copy of [original], as a photo of its own with the
+  /// same details. It sorts right beside the original.
+  Future<Photo?> addDrawnCopy(Photo original, List<int> jpg) async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(docs.path, 'photos', original.jobId));
+    await dir.create(recursive: true);
+    final id = const Uuid().v4();
+    final dest = p.join(dir.path, '$id.jpg');
+    await File(dest).writeAsBytes(jpg);
+
+    // The details may have been edited since the screen opened.
+    final now = await getById(original.id) ?? original;
+    await _db.into(_db.photos).insert(
+          PhotosCompanion.insert(
+            id: id,
+            jobId: now.jobId,
+            category: now.category,
+            localPath: dest,
+            takenAt: now.takenAt.add(const Duration(seconds: 1)),
+            caption: Value(now.caption),
+            takenBy: Value(now.takenBy),
+            roomName: Value(now.roomName),
+            itemId: Value(now.itemId),
+          ),
+        );
+    return getById(id);
+  }
+
   Future<Photo?> getById(String id) => (_db.select(_db.photos)
         ..where((ph) => ph.id.equals(id)))
       .getSingleOrNull();

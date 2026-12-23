@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import '../../data/database/database_provider.dart';
 import '../auth/auth_controller.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
@@ -15,28 +16,43 @@ import 'job_weather.dart';
 
 /// One address being edited: a label and the address itself.
 class _AddressRow {
-  _AddressRow(String label, String address)
-      : choice = addressLabels.contains(label) ? label : _other,
+  _AddressRow(JobAddress a)
+      : choice = addressLabels.contains(a.label) ? a.label : _other,
         custom = TextEditingController(
-            text: addressLabels.contains(label) ? '' : label),
-        address = TextEditingController(text: address);
+            text: addressLabels.contains(a.label) ? '' : a.label),
+        street = TextEditingController(text: a.street),
+        city = TextEditingController(text: a.city),
+        province = TextEditingController(text: a.province),
+        postal = TextEditingController(text: a.postal);
 
   static const _other = 'Other';
 
   String choice;
   final TextEditingController custom;
-  final TextEditingController address;
+  final TextEditingController street;
+  final TextEditingController city;
+  final TextEditingController province;
+  final TextEditingController postal;
 
   bool get isOther => choice == _other;
 
   JobAddress get value => JobAddress(
         label: isOther ? custom.text.trim() : choice,
-        address: address.text.trim(),
+        street: street.text.trim(),
+        city: city.text.trim(),
+        // "on" becomes "ON". A name spelled out is left alone.
+        province: province.text.trim().length == 2
+            ? province.text.trim().toUpperCase()
+            : province.text.trim(),
+        postal: tidyPostal(postal.text),
       );
 
   void dispose() {
     custom.dispose();
-    address.dispose();
+    street.dispose();
+    city.dispose();
+    province.dispose();
+    postal.dispose();
   }
 }
 
@@ -94,9 +110,9 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
     _client = TextEditingController(text: j?.clientName ?? '');
     _addresses = [
       if (j == null)
-        _AddressRow(riskLocationLabel, '')
+        _blankAddress(riskLocationLabel)
       else
-        for (final a in j.addresses) _AddressRow(a.label, a.address),
+        for (final a in j.addresses) _AddressRow(a),
     ];
     _claim = TextEditingController(text: j?.claimNumber ?? '');
     _phone = TextEditingController(text: j?.clientPhone ?? '');
@@ -110,6 +126,18 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
     final now = DateTime.now();
     _start = j?.startAt ?? DateTime(now.year, now.month, now.day, now.hour + 1);
     _end = j?.endAt ?? _start.add(const Duration(hours: 8));
+  }
+
+  /// Starts with the province of the newest job, since most are in the same one.
+  _AddressRow _blankAddress(String label) {
+    final jobs = [...ref.read(jobsProvider).value ?? const <Job>[]]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final province = jobs
+        .map((j) => mainJobAddress(j.addresses).province)
+        .firstWhere((p) => p.isNotEmpty, orElse: () => '');
+    return _AddressRow(
+      JobAddress(label: label, street: '', province: province),
+    );
   }
 
   @override
@@ -274,7 +302,7 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
       (l) => !used.contains(l),
       orElse: () => '',
     );
-    setState(() => _addresses.add(_AddressRow(label, '')));
+    setState(() => _addresses.add(_blankAddress(label)));
   }
 
   void _removeAddress(int i) {
@@ -332,17 +360,69 @@ class _JobFormScreenState extends ConsumerState<JobFormScreen> {
       ],
       const SizedBox(height: 8),
       TextFormField(
-        key: ValueKey(row.address),
-        controller: row.address,
+        key: ValueKey(row.street),
+        controller: row.street,
         enabled: canEdit,
         textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.next,
         decoration: const InputDecoration(
-          labelText: 'Address',
-          hintText: '12 Main St, Hamilton, ON L8P 1A1',
+          labelText: 'Street address',
+          hintText: '12 Main St, Unit 4',
+          border: OutlineInputBorder(),
+        ),
+        validator: (v) => (v == null || v.trim().isEmpty)
+            ? 'Enter the street address'
+            : null,
+      ),
+      const SizedBox(height: 8),
+      TextFormField(
+        key: ValueKey(row.city),
+        controller: row.city,
+        enabled: canEdit,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.next,
+        decoration: const InputDecoration(
+          labelText: 'City',
           border: OutlineInputBorder(),
         ),
         validator: (v) =>
-            (v == null || v.trim().isEmpty) ? 'Enter the address' : null,
+            (v == null || v.trim().isEmpty) ? 'Enter the city' : null,
+      ),
+      const SizedBox(height: 8),
+      Row(
+        key: ValueKey(row.province),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextFormField(
+              controller: row.province,
+              enabled: canEdit,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Province or state',
+                hintText: 'ON',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextFormField(
+              controller: row.postal,
+              enabled: canEdit,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Postal (optional)',
+                hintText: 'L8P 1A1',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+        ],
       ),
     ];
   }

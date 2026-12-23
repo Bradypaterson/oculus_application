@@ -3,6 +3,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/backend_config.dart';
 import '../jobs/job_weather.dart';
@@ -188,9 +189,23 @@ class TodayWeatherCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                'Weather data: MET Norway (CC BY 4.0)',
-                style: theme.textTheme.labelSmall?.copyWith(color: onCard),
+              // The license asks for the credit and a link to its terms.
+              InkWell(
+                onTap: () => launchUrl(
+                  Uri.https('creativecommons.org', '/licenses/by/4.0/'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    'Weather data: MET Norway (CC BY 4.0)',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: onCard,
+                      decoration: TextDecoration.underline,
+                      decorationColor: onCard,
+                    ),
+                  ),
+                ),
               ),
             ] else if (result.isLoading)
               const Padding(

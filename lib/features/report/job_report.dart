@@ -276,7 +276,8 @@ Future<ReportResult> buildJobReport(
               '${job.weatherTempC!.toStringAsFixed(1)} \u00B0C'
               '${job.weatherHumidity == null ? '' : ', ${job.weatherHumidity!.round()}% humidity'}'
               ' (${_dayTime.format(job.weatherAt!)}). '
-              'Weather data: MET Norway (CC BY 4.0)',
+              'Weather data: MET Norway, CC BY 4.0 '
+              '(creativecommons.org/licenses/by/4.0)',
             ),
           if (c.includeNotes) fact('Notes', job.notes),
         ].whereType<pw.Widget>(),

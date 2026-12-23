@@ -162,7 +162,9 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
                 leading: Icon(
                   Icons.circle,
                   size: 12,
-                  color: p.checkedIn ? AppColors.green : AppColors.border,
+                  color: p.checkedIn
+                      ? AppColors.of(context).green
+                      : AppColors.of(context).border,
                 ),
                 minLeadingWidth: 12,
                 title: Text(p.name),

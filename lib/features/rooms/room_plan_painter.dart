@@ -91,5 +91,8 @@ class RoomPlanPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RoomPlanPainter old) =>
-      old.plan != plan || old.lineColor != lineColor || old.units != units;
+      old.plan != plan ||
+      old.lineColor != lineColor ||
+      old.textColor != textColor ||
+      old.units != units;
 }

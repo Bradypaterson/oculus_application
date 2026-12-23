@@ -235,7 +235,7 @@ class _AffectedItemFormScreenState
                         photo: saved[n],
                         cacheWidth: 300,
                       ),
-                      onTap: () => Navigator.of(context).push(
+                      onTap: () => Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute(
                           builder: (_) => PhotoViewerScreen(
                             photos: saved,

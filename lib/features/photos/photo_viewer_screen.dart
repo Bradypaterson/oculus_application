@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/database/app_database.dart';
 import '../auth/auth_controller.dart';
 import '../items/affected_item_repository.dart';
+import '../jobs/job_repository.dart';
 import 'photo_details_dialog.dart';
+import 'photo_download.dart';
 import 'photo_image.dart';
+import 'photo_markup_screen.dart';
 import 'photo_repository.dart';
 
 /// Full-screen photo viewer: swipe between photos, pinch to zoom.
-/// Only owners and managers can delete.
+/// Only owners and managers can download or delete.
 class PhotoViewerScreen extends ConsumerStatefulWidget {
   const PhotoViewerScreen({
     super.key,
@@ -77,6 +80,19 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     }
   }
 
+  /// The drawn-on copy takes this photo's place on screen; the original is the
+  /// next one along.
+  Future<void> _draw(Photo photo) async {
+    final copy = await drawOnPhoto(
+      context,
+      ref.read(photoRepositoryProvider),
+      photo,
+    );
+    if (copy == null || !mounted) return;
+    setState(() =>
+        _photos.insert(_photos.indexWhere((p) => p.id == photo.id), copy));
+  }
+
   Future<void> _delete(Photo photo) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -110,6 +126,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     final canManage =
         ref.watch(authControllerProvider).user?.role.canManageJobs ?? false;
     final photo = _photos[_index];
+    final jobName = ref.watch(jobProvider(photo.jobId)).value?.clientName;
     final info = [
       photoLabel(photo),
       DateFormat('MMM d, h:mm a').format(photo.takenAt),
@@ -124,6 +141,22 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
         foregroundColor: Colors.white,
         title: Text('${_index + 1} of ${_photos.length}'),
         actions: [
+          IconButton(
+            tooltip: 'Draw on photo',
+            icon: const Icon(Icons.draw_outlined),
+            onPressed: () => _draw(photo),
+          ),
+          if (canManage)
+            IconButton(
+              tooltip: 'Download',
+              icon: const Icon(Icons.download_outlined),
+              onPressed: () => downloadPhotos(
+                context,
+                ref.read(photoRepositoryProvider),
+                [photo],
+                jobName: jobName ?? '',
+              ),
+            ),
           IconButton(
             tooltip: 'Edit photo',
             icon: const Icon(Icons.edit_outlined),

@@ -59,7 +59,6 @@ class _JobSearchFieldState extends State<JobSearchField> {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: widget.hint,
-        prefixIcon: const Icon(Icons.search),
         isDense: true,
         border: const OutlineInputBorder(),
         suffixIcon: _controller.text.isEmpty

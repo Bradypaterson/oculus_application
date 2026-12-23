@@ -157,6 +157,7 @@ class _TimeClockCardState extends ConsumerState<TimeClockCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = AppColors.of(context);
     final state = ref.watch(openShiftProvider);
     if (!state.hasValue) return const SizedBox.shrink();
     final shift = state.value;
@@ -199,15 +200,16 @@ class _TimeClockCardState extends ConsumerState<TimeClockCard> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(Icons.schedule,
-                  size: 28,
-                  color: shift == null ? AppColors.textMuted : AppColors.green),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: theme.textTheme.titleMedium),
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: shift == null ? null : colors.green,
+                      ),
+                    ),
                     Text(detail, style: theme.textTheme.bodySmall),
                     // After a forgotten check-out, that comes first.
                     if (shift != null &&

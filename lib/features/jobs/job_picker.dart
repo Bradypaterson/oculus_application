@@ -91,7 +91,6 @@ class _JobPickerState extends ConsumerState<_JobPicker> {
             ),
             if (noJob != null)
               ListTile(
-                leading: const Icon(Icons.storefront_outlined),
                 title: Text(noJob.title),
                 subtitle: Text(noJob.subtitle),
                 onTap: () => Navigator.of(context).pop(const JobChoice()),
@@ -108,14 +107,17 @@ class _JobPickerState extends ConsumerState<_JobPicker> {
                         final job = shown[i];
                         final urgent = settings.isUrgent(job.lossType);
                         return ListTile(
-                          leading: Icon(
-                            urgent
-                                ? Icons.warning_amber_rounded
-                                : Icons.work_outline,
-                            color: urgent ? emergencyColor : null,
+                          title: Text(
+                            job.clientName,
+                            style: urgent
+                                ? const TextStyle(color: emergencyColor)
+                                : null,
                           ),
-                          title: Text(job.clientName),
-                          subtitle: Text(job.propertyAddress),
+                          subtitle: Text(
+                            urgent
+                                ? 'EMERGENCY • ${job.propertyAddress}'
+                                : job.propertyAddress,
+                          ),
                           onTap: () => Navigator.of(context).pop(JobChoice(job)),
                         );
                       },

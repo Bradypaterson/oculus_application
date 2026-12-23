@@ -68,7 +68,7 @@ class JobPhotosSection extends ConsumerWidget {
                   crossAxisSpacing: 6,
                 ),
                 itemBuilder: (_, i) => GestureDetector(
-                  onTap: () => Navigator.of(context).push(
+                  onTap: () => Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute(
                       builder: (_) => PhotoViewerScreen(
                         photos: preview,

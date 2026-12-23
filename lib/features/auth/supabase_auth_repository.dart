@@ -152,6 +152,76 @@ class SupabaseAuthRepository implements AuthRepository {
     } catch (_) {}
   }
 
+  /// Whose code was already accepted. A code works once, so if the new password
+  /// is then refused, trying another one must not ask for the code again.
+  String? _codeAcceptedFor;
+
+  @override
+  Future<void> sendResetCode(String email) async {
+    _codeAcceptedFor = null;
+    try {
+      await _client.auth.resetPasswordForEmail(email);
+    } on sb.AuthException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('not authorized')) {
+        throw const AuthException(
+            "Reset emails aren't set up yet. Ask your owner or manager to "
+            'reset your password.');
+      }
+      if (msg.contains('rate limit')) {
+        throw const AuthException(
+            'Too many emails sent just now. Try again in a while.');
+      }
+      // Includes "you can only request this after 45 seconds".
+      throw AuthException(e.message);
+    } catch (_) {
+      throw const AuthException("Can't reach the server. Check your connection.");
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String next,
+  }) async {
+    if (_codeAcceptedFor != email || _client.auth.currentSession == null) {
+      try {
+        await _client.auth.verifyOTP(
+          email: email,
+          token: code,
+          type: sb.OtpType.recovery,
+        );
+        _codeAcceptedFor = email;
+      } on sb.AuthException catch (e) {
+        final msg = e.message.toLowerCase();
+        if (msg.contains('expired') || msg.contains('invalid')) {
+          throw const AuthException(
+              'That code is wrong or too old. Check it, or send a new one.');
+        }
+        if (msg.contains('banned')) {
+          throw const AuthException('This account has been deactivated.');
+        }
+        throw AuthException(e.message);
+      } catch (_) {
+        throw const AuthException(
+            "Can't reach the server. Check your connection.");
+      }
+    }
+    try {
+      await _client.auth.updateUser(sb.UserAttributes(password: next));
+    } on sb.AuthException catch (e) {
+      throw AuthException(e.message);
+    } catch (_) {
+      throw const AuthException("Can't reach the server. Check your connection.");
+    }
+    _codeAcceptedFor = null;
+    try {
+      // Every phone signed in with the old password is out, this one included.
+      await _client.auth.signOut(scope: sb.SignOutScope.global);
+    } catch (_) {}
+  }
+
   @override
   Future<AppUser> updateProfile(ProfileChanges changes) => _saveProfile({
         if (changes.displayName != null) 'display_name': changes.displayName,

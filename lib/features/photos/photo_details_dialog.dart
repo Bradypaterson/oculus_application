@@ -11,6 +11,7 @@ class PhotoDetails {
     this.itemCondition,
     this.itemName,
     this.itemCategory,
+    this.draw = false,
   });
   final String category;
   final String? room;
@@ -21,10 +22,14 @@ class PhotoDetails {
   final String? itemCondition;
   final String? itemName;
   final String? itemCategory;
+
+  /// They want to draw on the photo next.
+  final bool draw;
 }
 
 /// Asks for category, room and notes. Room and notes are both optional.
-/// With [offerAffectedItem] the photo can also be marked as an affected item.
+/// With [offerAffectedItem] the photo can also be marked as an affected item,
+/// and with [offerDrawing] they can ask to draw on it next.
 Future<PhotoDetails?> showPhotoDetailsDialog(
   BuildContext context, {
   required List<String> roomSuggestions,
@@ -32,6 +37,7 @@ Future<PhotoDetails?> showPhotoDetailsDialog(
   String title = 'Photo details',
   bool offerAffectedItem = false,
   bool showCategory = true,
+  bool offerDrawing = false,
 }) {
   return showDialog<PhotoDetails>(
     context: context,
@@ -41,6 +47,7 @@ Future<PhotoDetails?> showPhotoDetailsDialog(
       initial: initial,
       offerAffectedItem: offerAffectedItem,
       showCategory: showCategory,
+      offerDrawing: offerDrawing,
     ),
   );
 }
@@ -52,6 +59,7 @@ class _PhotoDetailsDialog extends StatefulWidget {
     this.initial,
     required this.offerAffectedItem,
     required this.showCategory,
+    required this.offerDrawing,
   });
 
   final String title;
@@ -59,6 +67,7 @@ class _PhotoDetailsDialog extends StatefulWidget {
   final PhotoDetails? initial;
   final bool offerAffectedItem;
   final bool showCategory;
+  final bool offerDrawing;
 
   @override
   State<_PhotoDetailsDialog> createState() => _PhotoDetailsDialogState();
@@ -74,6 +83,7 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
   String? _condition;
   final _itemName = TextEditingController();
   String _itemCategory = 'other';
+  bool _draw = false;
 
   @override
   void dispose() {
@@ -186,6 +196,15 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
                 ],
                 onChanged: (v) => setState(() => _category = v ?? _category),
               ),
+            if (widget.offerDrawing)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Draw on it next'),
+                value: _draw,
+                onChanged: (on) => setState(() => _draw = on ?? false),
+              ),
           ],
         ),
       ),
@@ -204,6 +223,7 @@ class _PhotoDetailsDialogState extends State<_PhotoDetailsDialog> {
               itemCategory: _itemCategory,
               room: cleanRoom(_room?.text),
               notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+              draw: _draw,
             ),
           ),
           child: const Text('Save'),

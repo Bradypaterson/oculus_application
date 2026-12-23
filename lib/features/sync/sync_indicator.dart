@@ -15,34 +15,31 @@ class SyncIndicator extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!backendConfigured) return const SizedBox.shrink();
     final s = ref.watch(syncControllerProvider);
+    final colors = AppColors.of(context);
 
-    final (IconData icon, String label, Color color, String tip) = s.syncing
-        ? (Icons.sync, 'SYNCING', AppColors.teal, 'Syncing now')
+    final (String label, Color color, String tip) = s.syncing
+        ? ('SYNCING', colors.teal, 'Syncing now')
         : s.error != null
             ? (
-                Icons.cloud_off,
                 'NOT SYNCED',
-                AppColors.yellow,
+                colors.accent,
                 'Saved on this phone.\n${s.error}\nTap to retry',
               )
             : s.pending > 0
                 ? (
-                    Icons.cloud_upload_outlined,
                     '${s.pending} TO UPLOAD',
-                    AppColors.yellow,
+                    colors.accent,
                     'Tap to sync',
                   )
                 : s.lastSynced == null
                     ? (
-                        Icons.cloud_outlined,
                         'SYNC',
-                        AppColors.textMuted,
+                        colors.textMuted,
                         'Tap to sync',
                       )
                     : (
-                        Icons.cloud_done_outlined,
                         'SYNCED',
-                        AppColors.green,
+                        colors.green,
                         'Synced ${DateFormat('h:mm a').format(s.lastSynced!)}\n'
                             'Tap to sync',
                       );
@@ -59,20 +56,13 @@ class SyncIndicator extends ConsumerWidget {
               : () => ref.read(syncControllerProvider.notifier).syncNow(),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+            child: Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),

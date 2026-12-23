@@ -57,7 +57,7 @@ class UserAvatar extends ConsumerWidget {
             ? '?'
             : String.fromCharCode(name.runes.first).toUpperCase(),
         style: TextStyle(
-          color: const Color(0xFF241D00),
+          color: AppColors.onYellow,
           fontSize: radius * 0.8,
           fontWeight: FontWeight.w800,
         ),

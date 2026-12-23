@@ -193,7 +193,7 @@ class RoomDetailScreen extends ConsumerWidget {
                         IconButton(
                           tooltip: 'Full screen',
                           icon: const Icon(Icons.fullscreen),
-                          onPressed: () => Navigator.of(context).push(
+                          onPressed: () => Navigator.of(context, rootNavigator: true).push(
                             MaterialPageRoute(
                               builder: (_) =>
                                   Room3DScreen(

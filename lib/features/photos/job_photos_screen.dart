@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
+import '../auth/auth_controller.dart';
 import '../items/affected_item_form_screen.dart';
 import '../items/affected_items_tab.dart';
 import '../jobs/job_repository.dart';
@@ -9,6 +10,7 @@ import '../jobs/job_status.dart';
 import '../settings/company_settings.dart';
 import '../settings/settings_repository.dart';
 import 'add_photo_flow.dart';
+import 'photo_download.dart';
 import 'photo_image.dart';
 import 'photo_repository.dart';
 import 'photo_viewer_screen.dart';
@@ -64,6 +66,29 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
   _Sort _sort = _Sort.newest;
   String? _category;
 
+  /// The photos ticked for download. Null when not choosing.
+  Set<String>? _picked;
+
+  /// Owners and managers only: these are the insides of customers' homes, and
+  /// a saved copy can't be taken back when someone leaves.
+  bool get _canDownload =>
+      ref.read(authControllerProvider).user?.role.canManageJobs ?? false;
+
+  void _toggle(Photo ph) => setState(() {
+        final picked = _picked ??= {};
+        if (!picked.remove(ph.id)) picked.add(ph.id);
+      });
+
+  Future<void> _download(List<Photo> photos, String jobName) async {
+    final opened = await downloadPhotos(
+      context,
+      ref.read(photoRepositoryProvider),
+      photos,
+      jobName: jobName,
+    );
+    if (opened && mounted) setState(() => _picked = null);
+  }
+
   bool _matches(Photo ph) {
     if (_category != null &&
         (isAffectedPhoto(ph) || ph.category != _category)) {
@@ -101,7 +126,7 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
   }
 
   void _open(List<Photo> ordered, Photo ph) {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => PhotoViewerScreen(
           photos: ordered,
@@ -140,8 +165,11 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
         delegate: SliverChildBuilderDelegate(
           (context, i) {
             final ph = list[i];
+            final picked = _picked?.contains(ph.id) ?? false;
             return GestureDetector(
-              onTap: () => _open(ordered, ph),
+              onTap: () =>
+                  _picked == null ? _open(ordered, ph) : _toggle(ph),
+              onLongPress: _canDownload ? () => _toggle(ph) : null,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: Stack(
@@ -167,6 +195,25 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 color: Colors.white, fontSize: 11),
+                          ),
+                        ),
+                      ),
+                    if (_picked != null)
+                      ColoredBox(
+                        color: picked ? Colors.black45 : Colors.transparent,
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              picked
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: Colors.white,
+                              shadows: const [
+                                Shadow(color: Colors.black, blurRadius: 4),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -217,9 +264,55 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
 
     final urgent = job != null && settings.isUrgent(job.lossType);
 
-    return Scaffold(
+    final picking = _picked != null && _tabs.index == 0;
+    // Only what is on screen, so a filter never hides something being sent.
+    final chosen = [
+      for (final ph in ordered)
+        if (_picked?.contains(ph.id) ?? false) ph,
+    ];
+    final barText = TextButton.styleFrom(
+      foregroundColor:
+          urgent ? Colors.white : Theme.of(context).colorScheme.onSurface,
+    );
+
+    final screen = Scaffold(
       appBar: AppBar(
-        title: Text(job?.clientName ?? 'Photos'),
+        leading: picking
+            ? IconButton(
+                tooltip: 'Stop choosing',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _picked = null),
+              )
+            : null,
+        title: Text(
+          picking
+              ? '${chosen.length} selected'
+              : job?.clientName ?? 'Photos',
+        ),
+        actions: [
+          if (picking) ...[
+            TextButton(
+              style: barText,
+              onPressed: () => setState(() => _picked =
+                  chosen.length == ordered.length
+                      ? {}
+                      : {for (final ph in ordered) ph.id}),
+              child: Text(chosen.length == ordered.length ? 'None' : 'All'),
+            ),
+            TextButton(
+              style: barText,
+              onPressed: chosen.isEmpty
+                  ? null
+                  : () => _download(chosen, job?.clientName ?? ''),
+              child: const Text('Download'),
+            ),
+          ] else if (_canDownload && _tabs.index == 0 && ordered.isNotEmpty)
+            TextButton(
+              style: barText,
+              onPressed: () => setState(() => _picked = {}),
+              child: const Text('Select'),
+            ),
+        ],
         backgroundColor: urgent ? emergencyColor : null,
         foregroundColor: urgent ? Colors.white : null,
         bottom: TabBar(
@@ -239,7 +332,9 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
           AffectedItemsTab(jobId: widget.jobId),
         ],
       ),
-      floatingActionButton: _tabs.index == 0
+      floatingActionButton: picking
+          ? null
+          : _tabs.index == 0
           ? FloatingActionButton.extended(
               onPressed: () => addPhotoToJob(context, ref, widget.jobId),
               icon: const Icon(Icons.add_a_photo_outlined),
@@ -254,6 +349,15 @@ class _JobPhotosScreenState extends ConsumerState<JobPhotosScreen>
               icon: const Icon(Icons.add),
               label: const Text('Add item'),
             ),
+    );
+
+    return PopScope(
+      // Going back while choosing only stops choosing.
+      canPop: !picking,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _picked = null);
+      },
+      child: screen,
     );
   }
 

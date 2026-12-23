@@ -29,7 +29,7 @@ class SignedFormsCard extends ConsumerWidget {
     }
     final repo = ref.read(signatureRepositoryProvider);
     final user = ref.read(authControllerProvider).user;
-    final result = await Navigator.of(context).push<SignResult>(
+    final result = await Navigator.of(context, rootNavigator: true).push<SignResult>(
       MaterialPageRoute<SignResult>(
         builder: (_) => SignScreen(
           title: 'Work authorization',

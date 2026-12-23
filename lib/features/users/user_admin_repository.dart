@@ -85,7 +85,7 @@ class UserAdminRepository {
   sb.SupabaseClient get _client {
     if (!backendConfigured) {
       throw const UserAdminException(
-          'Managing users needs Supabase. Run the app with your keys.');
+          'Managing employees needs Supabase. Run the app with your keys.');
     }
     return sb.Supabase.instance.client;
   }

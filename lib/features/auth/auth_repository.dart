@@ -82,6 +82,19 @@ abstract class AuthRepository {
   /// current password is wrong or the server refuses the new one.
   Future<void> changePassword({required String current, required String next});
 
+  /// Emails a code to someone who can't sign in. Says nothing about whether the
+  /// address has an account.
+  Future<void> sendResetCode(String email);
+
+  /// Swaps the emailed [code] for a new password. Doesn't sign them in to the
+  /// app: do that next with the new password. Throws [AuthException] if the
+  /// code is wrong or too old, or the server refuses the password.
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String next,
+  });
+
   /// Saves profile changes and returns the updated person. Throws
   /// [AuthException] with a message to show if the server refuses.
   Future<AppUser> updateProfile(ProfileChanges changes);
@@ -165,6 +178,18 @@ class DevAuthRepository implements AuthRepository {
   }) async {
     throw const AuthException("Dev accounts can't change their password.");
   }
+
+  @override
+  Future<void> sendResetCode(String email) async =>
+      throw const AuthException("Dev accounts can't reset their password.");
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String next,
+  }) async =>
+      throw const AuthException("Dev accounts can't reset their password.");
 
   @override
   Future<AppUser> updateProfile(ProfileChanges changes) async =>

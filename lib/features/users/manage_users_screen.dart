@@ -192,7 +192,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage users')),
+      appBar: AppBar(title: const Text('Manage employees')),
       body: Column(children: [
         _header(theme),
         Expanded(child: FutureBuilder<List<TeamMember>>(
@@ -221,7 +221,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
           }
           final people = snap.data ?? [];
           if (people.isEmpty) {
-            return const Center(child: Text('No people yet.'));
+            return const Center(child: Text('No employees yet.'));
           }
           return ListView.separated(
             padding: const EdgeInsets.only(bottom: 88),
@@ -288,7 +288,7 @@ class _ManageUsersScreenState extends ConsumerState<ManageUsersScreen> {
           : FloatingActionButton.extended(
               onPressed: _add,
               icon: const Icon(Icons.person_add),
-              label: const Text('Add person'),
+              label: const Text('Add employee'),
             ),
     );
   }
@@ -556,7 +556,7 @@ class _AddPersonDialogState extends ConsumerState<_AddPersonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add person'),
+      title: const Text('Add employee'),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(

@@ -1,65 +1,194 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The app's colors. Change them here and every screen follows.
-abstract final class AppColors {
-  static const background = Color(0xFF111827);
-  static const panel = Color(0xFF1C2838); // cards, header, bottom bar
-  static const panelHigh = Color(0xFF2A3849); // chips, search box
-  static const border = Color(0xFF3A4A5E);
+/// The app's colors, in a dark and a light set. Change them here and every
+/// screen follows. In a screen: `AppColors.of(context).panel`.
+class AppColors extends ThemeExtension<AppColors> {
+  const AppColors({
+    required this.background,
+    required this.panel,
+    required this.panelHigh,
+    required this.border,
+    required this.text,
+    required this.textMuted,
+    required this.accent,
+    required this.teal,
+    required this.green,
+    required this.alert,
+  });
 
-  static const text = Color(0xFFF3F6FA);
-  static const textMuted = Color(0xFFA9B6C6);
-
+  /// The brand yellow, for solid buttons and outlines. The same in both sets.
+  /// Yellow words and icons use [accent], because yellow on white can't be read.
   static const yellow = Color(0xFFFFD200);
-  static const teal = Color(0xFF2BC4DE);
-  static const green = Color(0xFF4ADE80);
 
-  /// Red text on a dark background. Solid red areas use emergencyColor.
-  static const alert = Color(0xFFFF7A70);
+  /// Words and icons on top of [yellow].
+  static const onYellow = Color(0xFF241D00);
+
+  static const dark = AppColors(
+    background: Color(0xFF111827),
+    panel: Color(0xFF1C2838),
+    panelHigh: Color(0xFF2A3849),
+    border: Color(0xFF3A4A5E),
+    text: Color(0xFFF3F6FA),
+    textMuted: Color(0xFFA9B6C6),
+    accent: yellow,
+    teal: Color(0xFF2BC4DE),
+    green: Color(0xFF4ADE80),
+    alert: Color(0xFFFF7A70),
+  );
+
+  static const light = AppColors(
+    background: Color(0xFFF1F4F8),
+    panel: Color(0xFFFFFFFF),
+    panelHigh: Color(0xFFE6EBF1),
+    border: Color(0xFFCBD5E0),
+    text: Color(0xFF111827),
+    textMuted: Color(0xFF4B5A6B),
+    accent: Color(0xFF7A5C00),
+    teal: Color(0xFF0B6E82),
+    green: Color(0xFF157F3C),
+    alert: Color(0xFFB42318),
+  );
+
+  static AppColors of(BuildContext context) =>
+      Theme.of(context).extension<AppColors>() ?? dark;
+
+  final Color background;
+  final Color panel; // cards, header, bottom bar
+  final Color panelHigh; // chips, search box
+  final Color border;
+  final Color text;
+  final Color textMuted;
+
+  /// Yellow words and icons.
+  final Color accent;
+  final Color teal;
+  final Color green;
+
+  /// Red words. Solid red areas use emergencyColor.
+  final Color alert;
+
+  @override
+  AppColors copyWith({
+    Color? background,
+    Color? panel,
+    Color? panelHigh,
+    Color? border,
+    Color? text,
+    Color? textMuted,
+    Color? accent,
+    Color? teal,
+    Color? green,
+    Color? alert,
+  }) =>
+      AppColors(
+        background: background ?? this.background,
+        panel: panel ?? this.panel,
+        panelHigh: panelHigh ?? this.panelHigh,
+        border: border ?? this.border,
+        text: text ?? this.text,
+        textMuted: textMuted ?? this.textMuted,
+        accent: accent ?? this.accent,
+        teal: teal ?? this.teal,
+        green: green ?? this.green,
+        alert: alert ?? this.alert,
+      );
+
+  /// Fades from one set to the other when the setting changes.
+  @override
+  AppColors lerp(covariant AppColors? other, double t) {
+    if (other == null) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppColors(
+      background: mix(background, other.background),
+      panel: mix(panel, other.panel),
+      panelHigh: mix(panelHigh, other.panelHigh),
+      border: mix(border, other.border),
+      text: mix(text, other.text),
+      textMuted: mix(textMuted, other.textMuted),
+      accent: mix(accent, other.accent),
+      teal: mix(teal, other.teal),
+      green: mix(green, other.green),
+      alert: mix(alert, other.alert),
+    );
+  }
 }
 
-ThemeData buildAppTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.teal,
-    brightness: Brightness.dark,
-  ).copyWith(
-    primary: AppColors.teal,
-    onPrimary: const Color(0xFF06222A),
-    primaryContainer: const Color(0xFF174657),
-    onPrimaryContainer: const Color(0xFFE3F7FB),
-    secondary: AppColors.yellow,
-    onSecondary: const Color(0xFF241D00),
-    secondaryContainer: const Color(0xFF2F5163),
-    onSecondaryContainer: AppColors.text,
-    error: AppColors.alert,
-    onError: const Color(0xFF3A0703),
-    surface: AppColors.background,
-    onSurface: AppColors.text,
-    onSurfaceVariant: AppColors.textMuted,
-    surfaceContainerLowest: const Color(0xFF0C121E),
-    surfaceContainerLow: AppColors.panel,
-    surfaceContainer: AppColors.panel,
-    surfaceContainerHigh: const Color(0xFF233142),
-    surfaceContainerHighest: AppColors.panelHigh,
-    outline: const Color(0xFF6B7D92),
-    outlineVariant: AppColors.border,
-    surfaceTint: Colors.transparent,
+/// A status color used for words. Darker in the light version, so orange and
+/// green can still be read on white.
+Color readableOn(BuildContext context, Color color) =>
+    Theme.of(context).brightness == Brightness.light
+        ? Color.lerp(color, Colors.black, 0.45)!
+        : color;
+
+ThemeData buildAppTheme({required bool light}) {
+  final c = light ? AppColors.light : AppColors.dark;
+  final base = ColorScheme.fromSeed(
+    seedColor: AppColors.dark.teal,
+    brightness: light ? Brightness.light : Brightness.dark,
   );
+  final scheme = light
+      ? base.copyWith(
+          primary: c.teal,
+          onPrimary: Colors.white,
+          primaryContainer: const Color(0xFFCDEDF4),
+          onPrimaryContainer: const Color(0xFF06303A),
+          secondary: c.accent,
+          onSecondary: Colors.white,
+          secondaryContainer: const Color(0xFFCFE5ED),
+          onSecondaryContainer: c.text,
+          error: c.alert,
+          onError: Colors.white,
+          surface: c.background,
+          onSurface: c.text,
+          onSurfaceVariant: c.textMuted,
+          surfaceContainerLowest: Colors.white,
+          surfaceContainerLow: c.panel,
+          surfaceContainer: c.panel,
+          surfaceContainerHigh: const Color(0xFFF7F9FB),
+          surfaceContainerHighest: c.panelHigh,
+          outline: const Color(0xFF66778B),
+          outlineVariant: c.border,
+          surfaceTint: Colors.transparent,
+        )
+      : base.copyWith(
+          primary: c.teal,
+          onPrimary: const Color(0xFF06222A),
+          primaryContainer: const Color(0xFF174657),
+          onPrimaryContainer: const Color(0xFFE3F7FB),
+          secondary: AppColors.yellow,
+          onSecondary: AppColors.onYellow,
+          secondaryContainer: const Color(0xFF2F5163),
+          onSecondaryContainer: c.text,
+          error: c.alert,
+          onError: const Color(0xFF3A0703),
+          surface: c.background,
+          onSurface: c.text,
+          onSurfaceVariant: c.textMuted,
+          surfaceContainerLowest: const Color(0xFF0C121E),
+          surfaceContainerLow: c.panel,
+          surfaceContainer: c.panel,
+          surfaceContainerHigh: const Color(0xFF233142),
+          surfaceContainerHighest: c.panelHigh,
+          outline: const Color(0xFF6B7D92),
+          outlineVariant: c.border,
+          surfaceTint: Colors.transparent,
+        );
 
   return ThemeData(
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.background,
+    extensions: [c],
+    scaffoldBackgroundColor: c.background,
     cardTheme: CardThemeData(
-      color: AppColors.panel,
+      color: c.panel,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: c.border),
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: AppColors.yellow,
-      foregroundColor: Color(0xFF241D00),
+      foregroundColor: AppColors.onYellow,
     ),
   );
 }
