@@ -24,10 +24,13 @@ final alertsAllowedProvider = FutureProvider.autoDispose<bool>(
 /// What a tapped check-out reminder carries instead of a job id.
 const timeClockPayload = 'timeclock';
 
+/// What a tapped announcement carries.
+const newsPayload = 'announcement';
+
 /// Notifications made by the phone itself.
 ///
 /// REMINDERS are handed to the phone ahead of time, so they show even when the
-/// app is closed. NEW JOB and ASSIGNED alerts show when a sync brings the news,
+/// app is closed. NEW JOB, ASSIGNED and ANNOUNCEMENTS show when a sync brings them,
 /// which only happens while the app is open. Showing those with the app closed
 /// needs server push (Apple's paid developer program).
 class JobAlerts {
@@ -56,6 +59,16 @@ class JobAlerts {
       channelDescription: 'New jobs, assignments and reminders',
       importance: Importance.high,
       priority: Priority.high,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+
+  // Its own channel, so Android can mute these without muting jobs.
+  static const _newsDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'news',
+      'Announcements',
+      channelDescription: 'News about Oculus',
     ),
     iOS: DarwinNotificationDetails(),
   );
@@ -194,6 +207,24 @@ class JobAlerts {
         payload: job.id,
       );
     }
+  }
+
+  /// An announcement. Whether to show it is decided in announcements.dart.
+  Future<void> showNews({
+    required String id,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      if (!await _init()) return;
+      await _plugin.show(
+        id: _idFor('news:$id'),
+        title: title,
+        body: body,
+        notificationDetails: _newsDetails,
+        payload: newsPayload,
+      );
+    } catch (_) {}
   }
 
   /// Makes the reminders waiting on the phone match this person's jobs.

@@ -6,6 +6,8 @@ import '../../core/app_theme.dart';
 import '../../core/backend_config.dart';
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
+import '../announcements/announcement_card.dart';
+import '../announcements/announcements_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/auth_repository.dart';
 import '../auth/profile_screen.dart';
@@ -129,9 +131,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) return;
       _alerts.attach((jobId) {
         if (!mounted) return;
-        final screen = jobId == timeClockPayload
-            ? const MyHoursScreen()
-            : JobDetailScreen(jobId: jobId);
+        final screen = switch (jobId) {
+          timeClockPayload => const MyHoursScreen(),
+          newsPayload => const AnnouncementsScreen(),
+          _ => JobDetailScreen(jobId: jobId),
+        };
         // Something full screen is open (a photo, a signature): go on top of it.
         final root = Navigator.of(context);
         if (root.canPop()) {
@@ -703,7 +707,7 @@ class _HomePageState extends ConsumerState<_HomePage> {
       _HomeTile(
         title: 'Moisture Logs',
         line1: "Today's weather",
-        line2: 'Readings coming soon',
+        line2: 'Readings by room',
         onTap: () => _open(const MoistureLogsScreen()),
       ),
       _HomeTile(
@@ -734,6 +738,7 @@ class _HomePageState extends ConsumerState<_HomePage> {
       // Room at the end so Quick Capture never covers the last row.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 72),
       children: [
+        const AnnouncementCard(),
         if (user.role.canClockIn) const TimeClockCard(),
         if (emergencies > 0) ...[
           _EmergencyBanner(

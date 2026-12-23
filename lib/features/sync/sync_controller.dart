@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/backend_config.dart';
+import '../announcements/announcements.dart';
 import '../auth/auth_controller.dart';
 import '../moisture/moisture_repository.dart';
 import '../notifications/job_alerts.dart';
@@ -77,6 +78,8 @@ class SyncController extends Notifier<SyncState> {
 
     if (gen != _generation) return; // signed out or switched while syncing
     unawaited(ref.read(jobAlertsProvider).afterSync(user, news));
+    // Even if the sync had a problem, since this doesn't depend on it.
+    unawaited(ref.read(announcementsProvider.notifier).afterSync());
     // Back in signal: readings from a basement get their weather.
     if (error == null) {
       unawaited(

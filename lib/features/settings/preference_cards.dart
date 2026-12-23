@@ -188,6 +188,12 @@ class _NotificationsCardState extends ConsumerState<NotificationsCard> {
                 value: prefs.checkout,
                 onChanged: (v) => _save(prefs.copyWith(checkout: v)),
               ),
+            SwitchListTile(
+              title: const Text('Announcements'),
+              subtitle: const Text('News about Oculus'),
+              value: prefs.news,
+              onChanged: (v) => _save(prefs.copyWith(news: v)),
+            ),
             if (prefs.reminders)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../announcements/announcements_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/change_password_dialog.dart';
 import '../auth/profile_screen.dart';
@@ -95,6 +96,16 @@ class _AccountCard extends ConsumerWidget {
               onTap: () => showDialog<void>(
                 context: context,
                 builder: (_) => const ChangePasswordDialog(),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.campaign_outlined),
+              title: const Text('Announcements'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AnnouncementsScreen(),
+                ),
               ),
             ),
           ],
