@@ -82,8 +82,8 @@ class _VoiceNoteBarState extends ConsumerState<VoiceNoteBar> {
     if (!await _recorder.prepare()) {
       _finger = null;
       if (mounted) setState(() => _phase = _Phase.idle);
-      _snack('Oculus needs the microphone and speech recognition. Turn them '
-          'on in Settings > Apps > Oculus.');
+      _snack('Mendstead needs the microphone and speech recognition. Turn them '
+          'on in Settings > Apps > Mendstead.');
       return;
     }
     if (!mounted) return;

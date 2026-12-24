@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Oculus App</string>
+	<string>Mendstead</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>oculus_app</string>
+	<string>Mendstead</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,17 +27,17 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Oculus uses the camera to take photos on site.</string>
+	<string>Mendstead uses the camera to take photos on site.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Oculus uses your location to show today's weather where you are.</string>
+	<string>Mendstead uses your location to show today's weather where you are.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Oculus uses the microphone for voice notes, only while you hold the talk button.</string>
+	<string>Mendstead uses the microphone for voice notes, only while you hold the talk button.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Oculus saves job photos you download to your photo library.</string>
+	<string>Mendstead saves job photos you download to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Oculus lets you choose and upload photos for a job.</string>
+	<string>Mendstead lets you choose and upload photos for a job.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Oculus turns your voice notes into text on this device.</string>
+	<string>Mendstead turns your voice notes into text on this device.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

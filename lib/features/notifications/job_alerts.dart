@@ -16,7 +16,7 @@ import '../sync/sync_service.dart' show SyncNews;
 
 final jobAlertsProvider = Provider<JobAlerts>((ref) => JobAlerts(ref));
 
-/// Whether the phone lets Oculus show notifications. Asks the first time.
+/// Whether the phone lets Mendstead show notifications. Asks the first time.
 final alertsAllowedProvider = FutureProvider.autoDispose<bool>(
   (ref) => ref.watch(jobAlertsProvider).askPermission(),
 );
@@ -26,6 +26,9 @@ const timeClockPayload = 'timeclock';
 
 /// What a tapped announcement carries.
 const newsPayload = 'announcement';
+
+/// What a tapped alert about a report carries.
+const feedbackPayload = 'feedback';
 
 /// Notifications made by the phone itself.
 ///
@@ -52,25 +55,33 @@ class JobAlerts {
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.android);
 
+  /// The sound every notification makes, a Cmaj7 chord. The file is in
+  /// ios/Runner and in android/app/src/main/res/raw. Android fixes a channel's
+  /// sound the first time it's used, so a new sound there needs new channel ids
+  /// below.
+  static const _chime = 'oculus_chime';
+
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
-      'jobs',
+      'jobs_chime',
       'Jobs',
       channelDescription: 'New jobs, assignments and reminders',
+      sound: RawResourceAndroidNotificationSound(_chime),
       importance: Importance.high,
       priority: Priority.high,
     ),
-    iOS: DarwinNotificationDetails(),
+    iOS: DarwinNotificationDetails(sound: '$_chime.wav'),
   );
 
   // Its own channel, so Android can mute these without muting jobs.
   static const _newsDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'news',
+      'news_chime',
       'Announcements',
-      channelDescription: 'News about Oculus',
+      channelDescription: 'News about Mendstead',
+      sound: RawResourceAndroidNotificationSound(_chime),
     ),
-    iOS: DarwinNotificationDetails(),
+    iOS: DarwinNotificationDetails(sound: '$_chime.wav'),
   );
 
   Future<bool> _init() => _setup ??= _doInit();
@@ -193,7 +204,7 @@ class JobAlerts {
       await _plugin.show(
         id: _idFor(title),
         title: many(jobs.length),
-        body: 'Open Oculus to see them.',
+        body: 'Open Mendstead to see them.',
         notificationDetails: _details,
       );
       return;
@@ -223,6 +234,23 @@ class JobAlerts {
         body: body,
         notificationDetails: _newsDetails,
         payload: newsPayload,
+      );
+    } catch (_) {}
+  }
+
+  /// News about reports. What to say is decided in feedback_repository.dart.
+  Future<void> showFeedback({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      if (!await _init()) return;
+      await _plugin.show(
+        id: _idFor('feedback'),
+        title: title,
+        body: body,
+        notificationDetails: _newsDetails,
+        payload: feedbackPayload,
       );
     } catch (_) {}
   }

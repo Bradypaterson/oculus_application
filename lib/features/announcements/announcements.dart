@@ -16,7 +16,7 @@ const Map<String, String> announcementAudiences = {
   'owners': 'Owners',
 };
 
-/// A message from the platform admin to the people using Oculus.
+/// A message from the platform admin to the people using Mendstead.
 class Announcement {
   const Announcement({
     required this.id,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/backend_config.dart';
 import '../announcements/announcements.dart';
 import '../auth/auth_controller.dart';
+import '../feedback/feedback_repository.dart';
 import '../moisture/moisture_repository.dart';
 import '../notifications/job_alerts.dart';
 import 'sync_service.dart';
@@ -80,6 +81,7 @@ class SyncController extends Notifier<SyncState> {
     unawaited(ref.read(jobAlertsProvider).afterSync(user, news));
     // Even if the sync had a problem, since this doesn't depend on it.
     unawaited(ref.read(announcementsProvider.notifier).afterSync());
+    unawaited(ref.read(feedbackInboxProvider.notifier).afterSync());
     // Back in signal: readings from a basement get their weather.
     if (error == null) {
       unawaited(

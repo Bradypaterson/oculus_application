@@ -41,7 +41,7 @@ class Preferences {
   /// "You're still checked in". Employees and managers only.
   final bool checkout;
 
-  /// Announcements about Oculus.
+  /// Announcements about Mendstead.
   final bool news;
 
   Preferences copyWith({

@@ -1,4 +1,4 @@
-Oculus
+Mendstead
 
 Field operations for restoration and contracting companies.
 
@@ -8,9 +8,9 @@ The problem
 
 Restoration and contracting work runs on phone calls, text threads, paper checklists and photos buried in a camera roll. Jobs get missed, steps get skipped, and when an insurer asks for proof, someone spends an hour digging for it.
 
-What Oculus does
+What Mendstead does
 
-Oculus puts the whole job in your crew's pocket and gives managers one clear view of everything that is happening.
+Mendstead puts the whole job in your crew's pocket and gives managers one clear view of everything that is happening.
 
 See every job at a glance
 
@@ -51,7 +51,7 @@ Restoration, remediation, construction and trade companies that run crews across
 
 Where it stands
 
-Oculus is in active development. Working today:
+Mendstead is in active development. Working today:
 
 • Company and staff accounts with role-based access
 • Job calendar and list, job details and editing

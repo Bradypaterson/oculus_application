@@ -89,13 +89,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         size: 64, color: theme.colorScheme.primary),
                     const SizedBox(height: 12),
                     Text(
-                      'Oculus',
+                      'Mendstead',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'MLY Group Field Operations',
+                      'Restoration field operations',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium,
                     ),

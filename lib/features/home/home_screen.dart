@@ -16,6 +16,8 @@ import '../checklists/checklist_jobs_screen.dart';
 import '../checklists/checklist_repository.dart';
 import '../equipment/equipment_hub_screen.dart';
 import '../equipment/equipment_repository.dart';
+import '../feedback/feedback_inbox_screen.dart';
+import '../feedback/report_problem_screen.dart';
 import '../jobs/crew_repository.dart';
 import '../jobs/job_detail_screen.dart';
 import '../jobs/job_form_screen.dart';
@@ -85,9 +87,17 @@ List<_AdminItem> _adminItems(AppUser user) => [
       if (user.isPlatformAdmin)
         const _AdminItem('Companies', 'Sign up, owners',
             Icons.apartment_outlined, CompaniesScreen()),
+      if (user.isPlatformAdmin && backendConfigured)
+        const _AdminItem('Feedback', 'Problems, ideas',
+            Icons.inbox_outlined, FeedbackInboxScreen()),
       if (user.role.canEditSettings || user.isPlatformAdmin)
         const _AdminItem('Settings', 'Account, lists',
             Icons.settings_outlined, SettingsScreen()),
+    ];
+
+List<List<_AdminItem>> _rowsOf(List<_AdminItem> items, int size) => [
+      for (var i = 0; i < items.length; i += size)
+        items.skip(i).take(size).toList(),
     ];
 
 /// The buttons in the bottom bar that keep a place of their own. Menu isn't one:
@@ -134,6 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final screen = switch (jobId) {
           timeClockPayload => const MyHoursScreen(),
           newsPayload => const AnnouncementsScreen(),
+          feedbackPayload => const FeedbackInboxScreen(),
           _ => JobDetailScreen(jobId: jobId),
         };
         // Something full screen is open (a photo, a signature): go on top of it.
@@ -313,6 +324,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     title: Text(a.title),
                     onTap: () => Navigator.pop(ctx, () => _open(a.screen)),
                   ),
+              if (backendConfigured)
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Report a problem'),
+                  onTap: () => Navigator.pop(
+                    ctx,
+                    () => _open(const ReportProblemScreen()),
+                  ),
+                ),
               if (backendConfigured)
                 ListTile(
                   leading: const Icon(Icons.sync),
@@ -558,7 +578,7 @@ class _HomePageState extends ConsumerState<_HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'OCULUS',
+                          'MENDSTEAD',
                           style: theme.textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
@@ -781,19 +801,25 @@ class _HomePageState extends ConsumerState<_HomePage> {
         if (admin.isNotEmpty) ...[
           const SizedBox(height: 4),
           const _SectionTitle('Admin and company'),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, a) in admin.indexed) ...[
-                  if (i > 0) const SizedBox(width: 12),
-                  Expanded(
-                    child: _AdminTile(item: a, onTap: () => _open(a.screen)),
-                  ),
-                ],
-              ],
+          // Four don't fit side by side on a phone, so they go two and two.
+          for (final row in _rowsOf(admin, admin.length == 4 ? 2 : 3))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, a) in row.indexed) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child:
+                            _AdminTile(item: a, onTap: () => _open(a.screen)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
-          ),
         ],
       ],
     );

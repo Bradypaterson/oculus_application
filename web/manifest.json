@@ -1,6 +1,6 @@
 {
-    "name": "oculus_app",
-    "short_name": "oculus_app",
+    "name": "Mendstead",
+    "short_name": "Mendstead",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

@@ -70,7 +70,7 @@ final todayWeatherProvider =
     }
     if (permission == LocationPermission.deniedForever) {
       return const TodayWeather(
-        message: "Allow location for Oculus to see today's weather.",
+        message: "Allow location for Mendstead to see today's weather.",
         needsSettings: true,
       );
     }

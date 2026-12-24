@@ -239,7 +239,7 @@ Future<void> shareJobRoomsPdf({
         child: pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Text(companyName.isEmpty ? 'Oculus' : pdfText(companyName),
+            pw.Text(companyName.isEmpty ? 'Mendstead' : pdfText(companyName),
                 style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.Text('Room measurements  $dateText',
                 style: const pw.TextStyle(fontSize: 10)),

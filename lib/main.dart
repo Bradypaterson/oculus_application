@@ -26,13 +26,13 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [savedLightModeProvider.overrideWithValue(light)],
-      child: const Oculus(),
+      child: const Mendstead(),
     ),
   );
 }
 
-class Oculus extends ConsumerWidget {
-  const Oculus({super.key});
+class Mendstead extends ConsumerWidget {
+  const Mendstead({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,7 +51,7 @@ class Oculus extends ConsumerWidget {
     };
 
     return MaterialApp(
-      title: 'Oculus',
+      title: 'Mendstead',
       theme: buildAppTheme(light: light),
       // The phone's clock and battery icons: dark on light, light on dark.
       builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(

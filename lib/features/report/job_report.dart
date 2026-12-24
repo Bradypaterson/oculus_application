@@ -123,7 +123,7 @@ Future<ReportResult> buildJobReport(
 
   final now = DateTime.now();
   final job = c.job;
-  final company = c.companyName.isEmpty ? 'Oculus' : c.companyName;
+  final company = c.companyName.isEmpty ? 'Mendstead' : c.companyName;
   final doc = pw.Document(
     title: 'Job report - ${pdfText(job.clientName)}',
     author: pdfText(company),

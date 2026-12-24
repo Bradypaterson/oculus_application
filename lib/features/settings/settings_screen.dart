@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/backend_config.dart';
 import '../announcements/announcements_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/change_password_dialog.dart';
 import '../auth/profile_screen.dart';
 import '../auth/user_avatar.dart';
+import '../feedback/report_problem_screen.dart';
 import 'company_settings.dart';
 import 'customizations_screen.dart';
 import 'form_settings_card.dart';
@@ -108,6 +110,17 @@ class _AccountCard extends ConsumerWidget {
                 ),
               ),
             ),
+            if (backendConfigured)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report a problem'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ReportProblemScreen(),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

@@ -190,7 +190,7 @@ class _NotificationsCardState extends ConsumerState<NotificationsCard> {
               ),
             SwitchListTile(
               title: const Text('Announcements'),
-              subtitle: const Text('News about Oculus'),
+              subtitle: const Text('News about Mendstead'),
               value: prefs.news,
               onChanged: (v) => _save(prefs.copyWith(news: v)),
             ),
