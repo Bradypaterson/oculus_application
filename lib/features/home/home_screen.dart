@@ -1,9 +1,13 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/backend_config.dart';
+import '../../core/mendstead_mark.dart';
+import '../../core/page_background.dart';
 import '../../data/database/app_database.dart';
 import '../../data/database/database_provider.dart';
 import '../announcements/announcement_card.dart';
@@ -12,6 +16,7 @@ import '../auth/auth_controller.dart';
 import '../auth/auth_repository.dart';
 import '../auth/profile_screen.dart';
 import '../auth/user_avatar.dart';
+import '../auth/user_role.dart';
 import '../checklists/checklist_jobs_screen.dart';
 import '../checklists/checklist_repository.dart';
 import '../equipment/equipment_hub_screen.dart';
@@ -204,7 +209,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             settings: const RouteSettings(name: _newJobForm),
             transitionDuration: Duration.zero,
             reverseTransitionDuration: Duration.zero,
-            pageBuilder: (_, _, _) => const JobFormScreen(),
+            pageBuilder: (_, _, _) =>
+                const PageBackground(child: JobFormScreen()),
           ),
         );
     _newJobOpen = false;
@@ -419,29 +425,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // clash when a full-screen page opens.
           child: HeroMode(
             enabled: false,
-            child: IndexedStack(
-              index: _tab.index,
-              sizing: StackFit.expand,
-              children: [
-                for (final t in _Tab.values)
-                  if (_opened.contains(t))
-                    Navigator(
-                      key: _navigators[t],
-                      onGenerateRoute: (settings) => MaterialPageRoute<void>(
-                        settings: settings,
-                        builder: (_) => _firstScreen(t),
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
-              ],
+            child: PageMargin(
+              margin: 6,
+              child: IndexedStack(
+                index: _tab.index,
+                sizing: StackFit.expand,
+                children: [
+                  for (final t in _Tab.values)
+                    if (_opened.contains(t))
+                      Navigator(
+                        key: _navigators[t],
+                        onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                          settings: settings,
+                          builder: (_) => _firstScreen(t),
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                ],
+              ),
             ),
           ),
         ),
         bottomNavigationBar: DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.panel,
-            border: Border(top: BorderSide(color: colors.border)),
+            color: colors.bar,
+            border: Border(top: BorderSide(color: colors.barBorder)),
           ),
           child: SafeArea(
             top: false,
@@ -517,6 +526,7 @@ class _HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<_HomePage> {
   String _query = '';
+  bool _searching = false;
 
   void _open(Widget screen) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -541,18 +551,9 @@ class _HomePageState extends ConsumerState<_HomePage> {
         ],
       ),
       // Floats above the bottom bar. Out of the way while searching.
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: _query.trim().isEmpty
-          ? SizedBox(
-              height: 40,
-              child: FloatingActionButton.extended(
-                tooltip: 'Add a photo to a job',
-                backgroundColor: AppColors.yellow,
-                foregroundColor: AppColors.onYellow,
-                onPressed: () => quickCapture(context, ref),
-                label: const Text('Quick Capture'),
-              ),
-            )
+          ? _CaptureButton(onTap: () => quickCapture(context, ref))
           : null,
     );
   }
@@ -560,66 +561,56 @@ class _HomePageState extends ConsumerState<_HomePage> {
   Widget _header(AppUser user) {
     final colors = AppColors.of(context);
     final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.panel,
-        border: Border(bottom: BorderSide(color: colors.border)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'MENDSTEAD',
-                          style: theme.textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        if (user.companyName.isNotEmpty)
-                          Text(
-                            user.companyName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: colors.textMuted),
-                          ),
-                      ],
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Row(
+              children: [
+                const MendsteadMark(width: 34),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    user.companyName.isEmpty ? 'Mendstead' : user.companyName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: colors.text,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const SyncIndicator(),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: JobSearchField(
-                      hint: 'Search jobs',
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Tooltip(
-                    message: 'Profile',
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => _open(const ProfileScreen()),
-                      child: UserAvatar(user: user),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+                IconButton(
+                  tooltip: _searching ? 'Close search' : 'Search jobs',
+                  iconSize: 26,
+                  color: colors.text,
+                  icon: Icon(_searching ? Icons.close : Icons.search),
+                  onPressed: () => setState(() {
+                    _searching = !_searching;
+                    _query = '';
+                  }),
+                ),
+                const SizedBox(width: 6),
+                SyncRing(
+                  onTap: () => _open(const ProfileScreen()),
+                  child: UserAvatar(user: user, radius: 19),
+                ),
+              ],
+            ),
           ),
-        ),
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: JobSearchField(
+                hint: 'Search jobs',
+                bubble: true,
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -684,80 +675,101 @@ class _HomePageState extends ConsumerState<_HomePage> {
     final featured =
         _featuredJob(jobs, mine, canSeeAll: user.role.canManageJobs);
     final admin = _adminItems(user);
+    final people = admin.where((a) => a.screen is ManageUsersScreen);
+    final company = admin.where((a) => a.screen is! ManageUsersScreen).toList();
 
-    final tiles = [
-      _HomeTile(
-        title: 'Jobs',
-        line1: _count(active.length, 'active job'),
-        line2: emergencies > 0
-            ? _count(emergencies, 'emergency', 'emergencies')
-            : 'No emergencies',
-        alert: emergencies > 0,
-        onTap: () => _open(const JobsScreen()),
-      ),
-      _HomeTile(
-        title: 'Checklists',
-        line1: '$openLists in progress',
-        line2: stepsLeft == 0
-            ? 'All steps done'
-            : '${_count(stepsLeft, 'step')} left',
-        onTap: () => _open(const ChecklistJobsScreen()),
-      ),
-      _HomeTile(
-        title: 'Photos',
-        line1: _count(photoTotal, 'photo'),
-        line2: unlabeled == 0 ? 'All labeled' : '$unlabeled without a room',
-        onTap: () => _open(const PhotosHubScreen()),
-      ),
-      // Everyone can look; only the owner can add rooms.
-      _HomeTile(
-        title: 'Room Scanner',
-        line1: _count(roomTotal, 'room'),
-        line2: 'LiDAR and 3D plans',
-        onTap: () => _open(const RoomScannerHubScreen()),
-      ),
-      _HomeTile(
-        title: 'Equipment',
-        line1: '${equipmentOut.length} on site',
-        line2: equipmentOut.isEmpty
-            ? 'Air movers, dehumidifiers'
-            : _count({for (final e in equipmentOut) e.jobId}.length, 'job'),
-        onTap: () => _open(const EquipmentHubScreen()),
-      ),
-      _HomeTile(
-        title: 'Moisture Logs',
-        line1: "Today's weather",
-        line2: 'Readings by room',
-        onTap: () => _open(const MoistureLogsScreen()),
-      ),
-      _HomeTile(
-        title: 'Selections',
-        line1: _count(selectionTotal, 'selection'),
-        line2: 'Flooring, tile, paint',
-        onTap: () => _open(const SelectionsHubScreen()),
-      ),
-      if (user.role.canSeeHours)
-        _HomeTile(
-          title: 'Hours',
-          line1: 'Team hours',
-          line2: 'Pay periods and rates',
-          onTap: () => _open(const HoursScreen()),
-        ),
-      if (user.role.canExportEstimates)
-        _HomeTile(
-          title: 'Estimates',
-          line1: 'Scope and quantities',
-          line2: 'Coming soon',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Estimates is coming soon')),
+    // The groups below Jobs. One with nothing in it for this person is left out.
+    final groups = <(String, List<Widget>)>[
+      (
+        'On site',
+        [
+          _HomeTile(
+            title: 'Photos',
+            line1: _count(photoTotal, 'photo'),
+            line2: unlabeled == 0 ? 'All labeled' : '$unlabeled without a room',
+            onTap: () => _open(const PhotosHubScreen()),
           ),
-        ),
+          // Everyone can look; only the owner can add rooms.
+          _HomeTile(
+            title: 'Room Scanner',
+            line1: _count(roomTotal, 'room'),
+            line2: 'LiDAR and 3D plans',
+            onTap: () => _open(const RoomScannerHubScreen()),
+          ),
+          // Owners open a job's checklist from the job itself.
+          if (user.role != UserRole.owner)
+            _HomeTile(
+              title: 'Checklists',
+              line1: '$openLists in progress',
+              line2: stepsLeft == 0
+                  ? 'All steps done'
+                  : '${_count(stepsLeft, 'step')} left',
+              onTap: () => _open(const ChecklistJobsScreen()),
+            ),
+          _HomeTile(
+            title: 'Equipment',
+            line1: '${equipmentOut.length} on site',
+            line2: equipmentOut.isEmpty
+                ? 'Air movers, dehumidifiers'
+                : _count({for (final e in equipmentOut) e.jobId}.length, 'job'),
+            onTap: () => _open(const EquipmentHubScreen()),
+          ),
+          _HomeTile(
+            title: 'Selections',
+            line1: _count(selectionTotal, 'selection'),
+            line2: 'Flooring, tile, paint',
+            onTap: () => _open(const SelectionsHubScreen()),
+          ),
+        ],
+      ),
+      (
+        'Reports',
+        [
+          _HomeTile(
+            title: 'Moisture Logs',
+            line1: "Today's weather",
+            line2: 'Readings by room',
+            onTap: () => _open(const MoistureLogsScreen()),
+          ),
+          if (user.role.canExportEstimates)
+            _HomeTile(
+              title: 'Estimates',
+              line1: 'Scope and quantities',
+              line2: 'Coming soon',
+              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Estimates is coming soon')),
+              ),
+            ),
+        ],
+      ),
+      (
+        'Employees',
+        [
+          if (user.role.canSeeHours)
+            _HomeTile(
+              title: 'Hours',
+              line1: 'Team hours',
+              line2: 'Pay periods and rates',
+              onTap: () => _open(const HoursScreen()),
+            ),
+          for (final a in people)
+            _HomeTile(
+              title: a.title,
+              line1: a.subtitle,
+              line2: 'Add or edit accounts',
+              onTap: () => _open(a.screen),
+            ),
+        ],
+      ),
     ];
 
-    return ListView(
+    final list = ListView(
+      // Can always be pulled down to sync, even when it all fits.
+      physics: const AlwaysScrollableScrollPhysics(),
       // Room at the end so Quick Capture never covers the last row.
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 72),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
       children: [
+        _Welcome(name: user.displayName.trim()),
         const AnnouncementCard(),
         if (user.role.canClockIn) const TimeClockCard(),
         if (emergencies > 0) ...[
@@ -779,30 +791,40 @@ class _HomePageState extends ConsumerState<_HomePage> {
           ),
           const SizedBox(height: 16),
         ],
-        const _SectionTitle('Quick actions'),
-        for (var i = 0; i < tiles.length; i += 2)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: tiles[i]),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: i + 1 < tiles.length
-                        ? tiles[i + 1]
-                        : const SizedBox.shrink(),
+        _HomeTile(
+          title: 'Jobs',
+          line1: _count(active.length, 'active job'),
+          line2: emergencies > 0
+              ? _count(emergencies, 'emergency', 'emergencies')
+              : 'No emergencies',
+          alert: emergencies > 0,
+          big: true,
+          onTap: () => _open(const JobsScreen()),
+        ),
+        for (final (title, tiles) in groups)
+          if (tiles.isNotEmpty) ...[
+            _SectionTitle(title),
+            for (var i = 0; i < tiles.length; i += 2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: tiles[i]),
+                      // One left over gets the whole row.
+                      if (i + 1 < tiles.length) ...[
+                        const SizedBox(width: 12),
+                        Expanded(child: tiles[i + 1]),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-        if (admin.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          const _SectionTitle('Admin and company'),
-          // Four don't fit side by side on a phone, so they go two and two.
-          for (final row in _rowsOf(admin, admin.length == 4 ? 2 : 3))
+          ],
+        if (company.isNotEmpty) ...[
+          const _SectionTitle('Company'),
+          for (final row in _rowsOf(company, 3))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: IntrinsicHeight(
@@ -823,6 +845,11 @@ class _HomePageState extends ConsumerState<_HomePage> {
         ],
       ],
     );
+    if (!backendConfigured) return list;
+    return RefreshIndicator(
+      onRefresh: () => ref.read(syncControllerProvider.notifier).syncNow(),
+      child: list,
+    );
   }
 }
 
@@ -836,19 +863,113 @@ class _AdminItem {
   final Widget screen;
 }
 
+/// Quick Capture: a see-through gray camera button with a faint yellow glow.
+class _CaptureButton extends StatelessWidget {
+  const _CaptureButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Tooltip(
+      message: 'Quick Capture',
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const OvalBorder(),
+          shadows: [
+            // Outside only, so the glow doesn't fill in the see-through middle.
+            BoxShadow(
+              color: AppColors.yellow.withValues(alpha: light ? 0.5 : 0.28),
+              blurRadius: 11,
+              blurStyle: BlurStyle.outer,
+            ),
+          ],
+        ),
+        child: ClipOval(
+          // Blurs what passes behind, so the camera always stands out.
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+            child: Material(
+              color: colors.panelHigh.withValues(alpha: 0.4),
+              shape: OvalBorder(
+                side: BorderSide(color: colors.textMuted.withValues(alpha: 0.5)),
+              ),
+              child: InkWell(
+                customBorder: const OvalBorder(),
+                onTap: onTap,
+                child: SizedBox(
+                  width: 54,
+                  height: 49,
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 25,
+                    color: colors.text,
+                    semanticLabel: 'Quick Capture',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Good morning," and the person's name, at the top of Home.
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final theme = Theme.of(context);
+    final hour = DateTime.now().hour;
+    final greeting = hour >= 5 && hour < 12
+        ? 'Good morning'
+        : hour >= 12 && hour < 17
+            ? 'Good afternoon'
+            : 'Good evening';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            name.isEmpty ? greeting : '$greeting,',
+            style: theme.textTheme.bodyLarge?.copyWith(color: colors.textMuted),
+          ),
+          if (name.isNotEmpty)
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: colors.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text);
   final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(top: 16, bottom: 10),
         child: Text(
           text,
-          style: Theme.of(context)
-              .textTheme
-              .titleSmall
-              ?.copyWith(color: AppColors.of(context).textMuted),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColors.of(context).text,
+                fontWeight: FontWeight.w700,
+              ),
         ),
       );
 }
@@ -997,6 +1118,7 @@ class _HomeTile extends StatelessWidget {
     required this.line2,
     required this.onTap,
     this.alert = false,
+    this.big = false,
   });
 
   final String title;
@@ -1005,6 +1127,9 @@ class _HomeTile extends StatelessWidget {
 
   /// Shows [line2] in red.
   final bool alert;
+
+  /// For a tile with a row to itself.
+  final bool big;
   final VoidCallback onTap;
 
   @override
@@ -1017,7 +1142,7 @@ class _HomeTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(big ? 16 : 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1026,7 +1151,9 @@ class _HomeTile extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   title.toUpperCase(),
-                  style: theme.textTheme.titleSmall
+                  style: (big
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.titleSmall)
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),

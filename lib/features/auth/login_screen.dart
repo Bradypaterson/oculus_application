@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/backend_config.dart';
+import '../../core/mendstead_mark.dart';
 import 'auth_controller.dart';
 import 'reset_password_screen.dart';
 
@@ -85,14 +87,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.home_repair_service,
-                        size: 64, color: theme.colorScheme.primary),
+                    const Center(child: MendsteadMark(width: 88)),
                     const SizedBox(height: 12),
                     Text(
                       'Mendstead',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      style: mendsteadNameStyle.copyWith(
+                        fontSize: 44,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
                     Text(
                       'Restoration field operations',

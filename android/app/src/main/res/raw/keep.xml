@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app asks for this sound by name, so tell release builds not to drop it. -->
+<!-- The app asks for these by name, so tell release builds not to drop them. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/oculus_chime" />
+    tools:keep="@raw/oculus_chime,@drawable/ic_stat_mendstead" />

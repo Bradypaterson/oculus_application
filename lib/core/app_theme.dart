@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'page_background.dart';
+
 /// The app's colors, in a dark and a light set. Change them here and every
 /// screen follows. In a screen: `AppColors.of(context).panel`.
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.background,
+    required this.bar,
+    required this.barBorder,
     required this.panel,
     required this.panelHigh,
     required this.border,
@@ -24,12 +28,14 @@ class AppColors extends ThemeExtension<AppColors> {
   static const onYellow = Color(0xFF241D00);
 
   static const dark = AppColors(
-    background: Color(0xFF111827),
-    panel: Color(0xFF1C2838),
-    panelHigh: Color(0xFF2A3849),
-    border: Color(0xFF3A4A5E),
-    text: Color(0xFFF3F6FA),
-    textMuted: Color(0xFFA9B6C6),
+    background: Color(0xFF181818),
+    bar: Color(0xFF17222F),
+    barBorder: Color(0xFF33455A),
+    panel: Color(0xFF292A2C),
+    panelHigh: Color(0xFF38393C),
+    border: Color(0xFF46484B),
+    text: Color(0xFFF4F5F6),
+    textMuted: Color(0xFFB3B6BA),
     accent: yellow,
     teal: Color(0xFF2BC4DE),
     green: Color(0xFF4ADE80),
@@ -38,6 +44,8 @@ class AppColors extends ThemeExtension<AppColors> {
 
   static const light = AppColors(
     background: Color(0xFFF1F4F8),
+    bar: Color(0xFFE1E8F0),
+    barBorder: Color(0xFFC3CEDA),
     panel: Color(0xFFFFFFFF),
     panelHigh: Color(0xFFE6EBF1),
     border: Color(0xFFCBD5E0),
@@ -45,7 +53,7 @@ class AppColors extends ThemeExtension<AppColors> {
     textMuted: Color(0xFF4B5A6B),
     accent: Color(0xFF7A5C00),
     teal: Color(0xFF0B6E82),
-    green: Color(0xFF157F3C),
+    green: Color(0xFF116B31),
     alert: Color(0xFFB42318),
   );
 
@@ -53,8 +61,10 @@ class AppColors extends ThemeExtension<AppColors> {
       Theme.of(context).extension<AppColors>() ?? dark;
 
   final Color background;
-  final Color panel; // cards, header, bottom bar
-  final Color panelHigh; // chips, search box
+  final Color bar; // bottom bar
+  final Color barBorder;
+  final Color panel; // cards, search box
+  final Color panelHigh; // chips
   final Color border;
   final Color text;
   final Color textMuted;
@@ -70,6 +80,8 @@ class AppColors extends ThemeExtension<AppColors> {
   @override
   AppColors copyWith({
     Color? background,
+    Color? bar,
+    Color? barBorder,
     Color? panel,
     Color? panelHigh,
     Color? border,
@@ -82,6 +94,8 @@ class AppColors extends ThemeExtension<AppColors> {
   }) =>
       AppColors(
         background: background ?? this.background,
+        bar: bar ?? this.bar,
+        barBorder: barBorder ?? this.barBorder,
         panel: panel ?? this.panel,
         panelHigh: panelHigh ?? this.panelHigh,
         border: border ?? this.border,
@@ -100,6 +114,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppColors(
       background: mix(background, other.background),
+      bar: mix(bar, other.bar),
+      barBorder: mix(barBorder, other.barBorder),
       panel: mix(panel, other.panel),
       panelHigh: mix(panelHigh, other.panelHigh),
       border: mix(border, other.border),
@@ -119,6 +135,14 @@ Color readableOn(BuildContext context, Color color) =>
     Theme.of(context).brightness == Brightness.light
         ? Color.lerp(color, Colors.black, 0.45)!
         : color;
+
+/// The app's name, thin and slanted. Only for big text: at reading sizes it is
+/// too faint to see on site.
+const mendsteadNameStyle = TextStyle(
+  fontFamily: 'MendsteadSans',
+  fontWeight: FontWeight.w100,
+  fontStyle: FontStyle.italic,
+);
 
 ThemeData buildAppTheme({required bool light}) {
   final c = light ? AppColors.light : AppColors.dark;
@@ -164,20 +188,37 @@ ThemeData buildAppTheme({required bool light}) {
           surface: c.background,
           onSurface: c.text,
           onSurfaceVariant: c.textMuted,
-          surfaceContainerLowest: const Color(0xFF0C121E),
+          surfaceContainerLowest: const Color(0xFF101010),
           surfaceContainerLow: c.panel,
           surfaceContainer: c.panel,
-          surfaceContainerHigh: const Color(0xFF233142),
+          surfaceContainerHigh: const Color(0xFF303134),
           surfaceContainerHighest: c.panelHigh,
-          outline: const Color(0xFF6B7D92),
+          outline: const Color(0xFF85888D),
           outlineVariant: c.border,
           surfaceTint: Colors.transparent,
         );
 
   return ThemeData(
+    fontFamily: 'MendsteadSans',
+    // The smallest words, one size up so they read on site.
+    textTheme: const TextTheme(
+      bodySmall: TextStyle(fontSize: 13),
+      labelSmall: TextStyle(fontSize: 12),
+    ),
     colorScheme: scheme,
     extensions: [c],
-    scaffoldBackgroundColor: c.background,
+    // PageBackground paints behind each page instead.
+    scaffoldBackgroundColor: Colors.transparent,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final e in const PageTransitionsTheme().builders.entries)
+          e.key: BackgroundPageTransitions(e.value),
+      },
+    ),
+    // The same as the page, all the way up. In dark mode the texture shows through.
+    appBarTheme: AppBarTheme(
+      backgroundColor: light ? c.background : Colors.transparent,
+    ),
     cardTheme: CardThemeData(
       color: c.panel,
       elevation: 0,
