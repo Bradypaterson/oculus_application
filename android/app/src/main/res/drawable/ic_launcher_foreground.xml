@@ -5,14 +5,14 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="0.62"
-        android:scaleY="0.62"
-        android:translateX="23"
-        android:translateY="19.9">
+        android:scaleX="0.6"
+        android:scaleY="0.6"
+        android:translateX="24"
+        android:translateY="22.2">
         <path
-            android:pathData="M12,90 V44 L50,20 L88,44 V90 M12,44 L50,74 L88,44"
-            android:strokeColor="#F5B400"
-            android:strokeWidth="7"
+            android:pathData="M5,47 L50,16 L95,47 M20,90 V50 L50,73 L80,50 V90"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="8"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
     </group>

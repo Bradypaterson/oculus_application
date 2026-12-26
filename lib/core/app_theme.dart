@@ -20,7 +20,10 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.alert,
   });
 
-  /// The brand yellow, for solid buttons and outlines. The same in both sets.
+  /// The logo's green, on light backgrounds and the app icon.
+  static const brandGreen = Color(0xFF014217);
+
+  /// The app's yellow, for solid buttons and outlines. The same in both sets.
   /// Yellow words and icons use [accent], because yellow on white can't be read.
   static const yellow = Color(0xFFFFD200);
 

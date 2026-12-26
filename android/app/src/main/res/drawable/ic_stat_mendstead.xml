@@ -5,12 +5,12 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <group
-        android:scaleX="0.25"
-        android:scaleY="0.25"
-        android:translateX="-0.5"
-        android:translateY="-1.75">
+        android:scaleX="0.235"
+        android:scaleY="0.235"
+        android:translateX="0.25"
+        android:translateY="-0.455">
         <path
-            android:pathData="M12,90 V44 L50,20 L88,44 V90 M12,44 L50,74 L88,44"
+            android:pathData="M5,47 L50,16 L95,47 M20,90 V50 L50,73 L80,50 V90"
             android:strokeColor="#FFFFFFFF"
             android:strokeWidth="8"
             android:strokeLineCap="round"
